@@ -3,147 +3,215 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
 import {
-  UserRound,
   Mail,
   LockKeyhole,
   Eye,
   EyeOff,
   ArrowRight,
   ShoppingBag,
-  CheckCircle2,
+  Loader2,
 } from "lucide-react";
 
-const SignUpPage = () => {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+import { signIn } from "@/lib/auth-client";
+import { toast } from "sonner";
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+const SigninPage = () => {
+  const router = useRouter();
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (isLoading) return;
 
     const formData = new FormData(e.currentTarget);
 
-    const password = formData.get("password") as string;
-    const confirmPassword = formData.get("confirmPassword") as string;
+    const email = String(formData.get("email") || "")
+      .trim()
+      .toLowerCase();
 
-    if (password !== confirmPassword) {
-      alert("Passwords do not match.");
+    const password = String(formData.get("password") || "");
+
+    const rememberMe = formData.get("remember") === "on";
+
+    if (!email || !password) {
+      toast.error("Please enter your email and password.");
       return;
     }
 
-    // TODO: Implement Better Auth registration
-    // New users will receive the Buyer role by default.
-    console.log("Sign up form submitted");
+    try {
+      setIsLoading(true);
+
+      // Connect with Better Auth
+      const { data, error } = await signIn.email({
+        email,
+        password,
+        rememberMe,
+        callbackURL: "/",
+      });
+
+      if (error) {
+        toast.error(
+          error.message || "Invalid email or password."
+        );
+        return;
+      }
+
+      if (!data) {
+        toast.error("Unable to sign in. Please try again.");
+        return;
+      }
+
+      toast.success("Welcome back! Login successful.");
+
+      // Redirect after successful authentication
+      router.replace("/");
+      router.refresh();
+
+    } catch (error) {
+      console.error("Sign in error:", error);
+
+      toast.error(
+        "Something went wrong. Please try again later."
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="flex min-h-[calc(100vh-76px)] items-center justify-center bg-[#F8F7F2] px-4 py-12">
+
       <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-[0_15px_60px_rgba(57,71,64,0.08)] md:grid-cols-2">
 
         {/* Left Side - Branding */}
+
         <div className="relative hidden flex-col justify-between overflow-hidden bg-[#E8F0E9] p-10 md:flex lg:p-14">
+
           <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#A8BFAE]/30 blur-2xl" />
+
           <div className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-[#7895A8]/15 blur-2xl" />
 
           <div className="relative z-10">
+
             <Link href="/" className="inline-flex items-center gap-2">
+
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#394740] shadow-sm">
                 <ShoppingBag size={23} />
               </div>
+
               <span className="text-2xl font-bold tracking-tight text-[#394740]">
                 PixelMart
               </span>
+
             </Link>
+
           </div>
 
           <div className="relative z-10 my-12">
+
             <span className="mb-5 inline-block rounded-full bg-white/80 px-4 py-2 text-xs font-semibold tracking-wider text-[#536B5B]">
-              JOIN OUR COMMUNITY
+              YOUR DIGITAL MARKETPLACE
             </span>
 
             <h1 className="max-w-md text-4xl font-bold leading-tight tracking-tight text-[#394740] lg:text-5xl">
-              Create. Discover. Grow.
+              Great ideas deserve great digital products.
             </h1>
 
             <p className="mt-6 max-w-sm text-base leading-7 text-[#68776D]">
-              Join a creative community where you can discover amazing digital
-              products and share your own work with the world.
+              Discover premium templates, creative assets, and digital
+              resources to bring your next big idea to life.
             </p>
 
-            <div className="mt-10 space-y-4">
-              {[
-                "Discover premium digital products",
-                "Connect with creative sellers",
-                "Build your digital collection",
-              ].map((item) => (
-                <div key={item} className="flex items-center gap-3">
-                  <CheckCircle2 size={19} className="text-[#7895A8]" />
-                  <span className="text-sm font-medium text-[#536B5B]">
-                    {item}
-                  </span>
-                </div>
-              ))}
+            <div className="mt-10 flex items-center gap-3">
+
+              <div className="flex -space-x-2">
+                <div className="h-9 w-9 rounded-full border-2 border-[#E8F0E9] bg-[#A8BFAE]" />
+                <div className="h-9 w-9 rounded-full border-2 border-[#E8F0E9] bg-[#7895A8]" />
+                <div className="h-9 w-9 rounded-full border-2 border-[#E8F0E9] bg-[#D7C7A6]" />
+              </div>
+
+              <p className="text-sm font-medium text-[#536B5B]">
+                A marketplace for creative minds
+              </p>
+
             </div>
+
           </div>
 
           <p className="relative z-10 text-xs text-[#7C8B80]">
-           © 2026 PixelMart. All rights reserved.
+            © 2026 PixelMart. All rights reserved.
           </p>
+
         </div>
 
-        {/* Right Side - Sign Up Form */}
+        {/* Right Side - Sign In Form */}
+
         <div className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
+
           <div className="w-full max-w-md">
 
-            <div className="mb-7 md:hidden">
+            {/* Mobile Branding */}
+
+            <div className="mb-8 md:hidden">
+
               <Link href="/" className="inline-flex items-center gap-2">
+
                 <ShoppingBag className="text-[#7895A8]" size={27} />
+
                 <span className="text-2xl font-bold text-[#394740]">
                   PixelMart
                 </span>
+
               </Link>
+
             </div>
 
-            <div className="mb-7">
+            {/* Heading */}
+
+            <div className="mb-8">
+
               <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-[#7895A8]">
-                Get Started
+                Welcome Back
               </p>
+
               <h2 className="text-3xl font-bold tracking-tight text-[#394740]">
-                Create your account
+                Sign in to your account
               </h2>
+
               <p className="mt-3 text-sm leading-6 text-gray-500">
-                Join PixelMart and explore a world of digital possibilities.
+                Enter your details below to access your PixelMart account.
               </p>
+
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Sign In Form */}
 
-              {/* Full Name */}
-              <div>
-                <label htmlFor="name" className="mb-2 block text-sm font-semibold text-[#394740]">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <UserRound className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    placeholder="Enter your full name"
-                    autoComplete="name"
-                    required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
-                  />
-                </div>
-              </div>
+            <form onSubmit={handleSubmit} className="space-y-5">
 
               {/* Email */}
+
               <div>
-                <label htmlFor="email" className="mb-2 block text-sm font-semibold text-[#394740]">
+
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm font-semibold text-[#394740]"
+                >
                   Email Address
                 </label>
+
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+
+                  <Mail
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]"
+                    size={19}
+                  />
+
                   <input
                     id="email"
                     name="email"
@@ -151,117 +219,144 @@ const SignUpPage = () => {
                     placeholder="you@example.com"
                     autoComplete="email"
                     required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    disabled={isLoading}
+                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
+
                 </div>
+
               </div>
 
               {/* Password */}
+
               <div>
-                <label htmlFor="password" className="mb-2 block text-sm font-semibold text-[#394740]">
+
+                <label
+                  htmlFor="password"
+                  className="mb-2 block text-sm font-semibold text-[#394740]"
+                >
                   Password
                 </label>
+
                 <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+
+                  <LockKeyhole
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]"
+                    size={19}
+                  />
+
                   <input
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Create a password"
-                    autoComplete="new-password"
-                    minLength={6}
-                    pattern="(?=.*[a-z])(?=.*[A-Z]).{6,}"
-                    title="Password must contain at least one uppercase letter, one lowercase letter, and 6 characters."
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
                     required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    disabled={isLoading}
+                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
+
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    disabled={isLoading}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#394740]"
                   >
-                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    {showPassword ? (
+                      <EyeOff size={19} />
+                    ) : (
+                      <Eye size={19} />
+                    )}
                   </button>
+
                 </div>
-                <p className="mt-1.5 text-xs text-gray-400">
-                  At least 6 characters, including uppercase and lowercase letters.
-                </p>
+
               </div>
 
-              {/* Confirm Password */}
-              <div>
-                <label htmlFor="confirmPassword" className="mb-2 block text-sm font-semibold text-[#394740]">
-                  Confirm Password
-                </label>
-                <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+              {/* Remember Me */}
+
+              <div className="flex items-center justify-between">
+
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-500">
+
                   <input
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm your password"
-                    autoComplete="new-password"
-                    required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    type="checkbox"
+                    name="remember"
+                    defaultChecked
+                    disabled={isLoading}
+                    className="h-4 w-4 rounded border-gray-300 accent-[#7895A8]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#394740]"
-                  >
-                    {showConfirmPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-                  </button>
-                </div>
-              </div>
 
-              {/* Terms */}
-              <div className="flex items-start gap-2 pt-1">
-                <input
-                  id="terms"
-                  name="terms"
-                  type="checkbox"
-                  required
-                  className="mt-1 h-4 w-4 rounded border-gray-300 accent-[#7895A8]"
-                />
-                <label htmlFor="terms" className="text-xs leading-5 text-gray-500">
-                  I agree to the{" "}
-                  <Link href="/terms" className="font-semibold text-[#607E6A] hover:underline">
-                    Terms & Conditions
-                  </Link>{" "}
-                  and{" "}
-                  <Link href="/privacy-policy" className="font-semibold text-[#607E6A] hover:underline">
-                    Privacy Policy
-                  </Link>.
+                  Remember me
+
                 </label>
+
               </div>
 
-              {/* Submit */}
+              {/* Submit Button */}
+
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#A8BFAE] text-sm font-bold text-[#29332F] shadow-sm transition hover:bg-[#91AD99] hover:shadow-md"
+                disabled={isLoading}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#A8BFAE] text-sm font-bold text-[#29332F] shadow-sm transition hover:bg-[#91AD99] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Create Account
-                <ArrowRight size={18} />
+
+                {isLoading ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  <>
+                    Sign In
+                    <ArrowRight size={18} />
+                  </>
+                )}
+
               </button>
+
             </form>
 
-            <p className="mt-7 text-center text-sm text-gray-500">
-              Already have an account?{" "}
+            {/* Divider */}
+
+            <div className="my-7 flex items-center gap-4">
+
+              <div className="h-px flex-1 bg-[#E5E9E4]" />
+
+              <span className="text-xs text-gray-400">
+                NEW TO PIXELMART?
+              </span>
+
+              <div className="h-px flex-1 bg-[#E5E9E4]" />
+
+            </div>
+
+            {/* Signup Link */}
+
+            <p className="text-center text-sm text-gray-500">
+
+              Don't have an account?{" "}
+
               <Link
-                href="/signin"
+                href="/signup"
                 className="font-bold text-[#607E6A] transition hover:text-[#394740]"
               >
-                Sign in
+                Create an account
               </Link>
+
             </p>
 
           </div>
+
         </div>
+
       </div>
+
     </div>
   );
 };
 
-export default SignUpPage;
+export default SigninPage;

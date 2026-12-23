@@ -2,8 +2,9 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+
 import {
   UserRound,
   Mail,
@@ -14,36 +15,92 @@ import {
   ShoppingBag,
   CheckCircle2,
   ImagePlus,
+  Loader2,
 } from "lucide-react";
 
+import { signUp } from "@/lib/auth-client";
+import { toast } from "sonner";
+
 const SignUpPage = () => {
+  const router = useRouter();
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [profileImage, setProfileImage] = useState("");
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const [profileImage, setProfileImage] = useState("");
+  const [imageError, setImageError] = useState(false);
+
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (loading) return;
 
     const formData = new FormData(e.currentTarget);
 
-    const password = formData.get("password") as string;
-    const confirmPassword = formData.get("confirmPassword") as string;
+    const name = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const password = String(formData.get("password") || "");
+    const confirmPassword = String(
+      formData.get("confirmPassword") || ""
+    );
 
-    if (password !== confirmPassword) {
-      alert("Passwords do not match.");
+    // Validation
+    if (!name || !email || !password || !confirmPassword) {
+      toast.error("Please fill in all required fields.");
       return;
     }
 
-    const userData = {
-      name: formData.get("name"),
-      email: formData.get("email"),
-      password,
-      image: profileImage.trim(),
-      role: "buyer",
-    };
+    if (password !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
 
-    // TODO: Implement Better Auth registration
-    console.log("Registration data:", userData);
+    if (!/(?=.*[a-z])(?=.*[A-Z]).{6,}/.test(password)) {
+      toast.error(
+        "Password must contain uppercase and lowercase letters and at least 6 characters."
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const { data, error } = await signUp.email({
+        name,
+        email,
+        password,
+        ...(profileImage.trim()
+          ? { image: profileImage.trim() }
+          : {}),
+        callbackURL: "/",
+      });
+
+      if (error) {
+        toast.error(
+          error.message || "Registration failed. Please try again."
+        );
+        return;
+      }
+
+      if (data) {
+        toast.success("Account created successfully!");
+
+        router.replace("/");
+        router.refresh();
+      }
+    } catch (error) {
+      console.error("Signup error:", error);
+
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -60,6 +117,7 @@ const SignUpPage = () => {
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#394740] shadow-sm">
                 <ShoppingBag size={23} />
               </div>
+
               <span className="text-2xl font-bold tracking-tight text-[#394740]">
                 PixelMart
               </span>
@@ -88,6 +146,7 @@ const SignUpPage = () => {
               ].map((item) => (
                 <div key={item} className="flex items-center gap-3">
                   <CheckCircle2 size={19} className="text-[#7895A8]" />
+
                   <span className="text-sm font-medium text-[#536B5B]">
                     {item}
                   </span>
@@ -101,26 +160,31 @@ const SignUpPage = () => {
           </p>
         </div>
 
-        {/* Right Side - Sign Up Form */}
+        {/* Right Side - Signup Form */}
         <div className="flex items-center justify-center p-6 sm:p-10 lg:p-14">
           <div className="w-full max-w-md">
 
+            {/* Mobile Branding */}
             <div className="mb-7 md:hidden">
               <Link href="/" className="inline-flex items-center gap-2">
                 <ShoppingBag className="text-[#7895A8]" size={27} />
+
                 <span className="text-2xl font-bold text-[#394740]">
                   PixelMart
                 </span>
               </Link>
             </div>
 
+            {/* Heading */}
             <div className="mb-7">
               <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-[#7895A8]">
                 Get Started
               </p>
+
               <h2 className="text-3xl font-bold tracking-tight text-[#394740]">
                 Create your account
               </h2>
+
               <p className="mt-3 text-sm leading-6 text-gray-500">
                 Join PixelMart and explore a world of digital possibilities.
               </p>
@@ -130,12 +194,19 @@ const SignUpPage = () => {
 
               {/* Full Name */}
               <div>
-                <label htmlFor="name" className="mb-2 block text-sm font-semibold text-[#394740]">
+                <label
+                  htmlFor="name"
+                  className="mb-2 block text-sm font-semibold text-[#394740]"
+                >
                   Full Name
                 </label>
 
                 <div className="relative">
-                  <UserRound className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+                  <UserRound
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]"
+                    size={19}
+                  />
+
                   <input
                     id="name"
                     name="name"
@@ -143,7 +214,9 @@ const SignUpPage = () => {
                     placeholder="Enter your full name"
                     autoComplete="name"
                     required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    maxLength={100}
+                    disabled={loading}
+                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -162,12 +235,13 @@ const SignUpPage = () => {
 
                 <div className="flex items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E5E9E4] bg-[#E8F0E9]">
-                    {profileImage ? (
+                    {profileImage.trim() && !imageError ? (
                       <img
                         src={profileImage}
                         alt="Profile preview"
                         className="h-full w-full object-cover"
-                        onError={() => setProfileImage("")}
+                        onError={() => setImageError(true)}
+                        onLoad={() => setImageError(false)}
                       />
                     ) : (
                       <ImagePlus size={21} className="text-[#7895A8]" />
@@ -179,9 +253,13 @@ const SignUpPage = () => {
                     name="profileImage"
                     type="url"
                     value={profileImage}
-                    onChange={(e) => setProfileImage(e.target.value)}
+                    onChange={(e) => {
+                      setProfileImage(e.target.value);
+                      setImageError(false);
+                    }}
                     placeholder="https://example.com/profile.jpg"
-                    className="h-12 min-w-0 flex-1 rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] px-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    disabled={loading}
+                    className="h-12 min-w-0 flex-1 rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] px-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
                 </div>
 
@@ -192,12 +270,19 @@ const SignUpPage = () => {
 
               {/* Email */}
               <div>
-                <label htmlFor="email" className="mb-2 block text-sm font-semibold text-[#394740]">
+                <label
+                  htmlFor="email"
+                  className="mb-2 block text-sm font-semibold text-[#394740]"
+                >
                   Email Address
                 </label>
 
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+                  <Mail
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]"
+                    size={19}
+                  />
+
                   <input
                     id="email"
                     name="email"
@@ -205,19 +290,27 @@ const SignUpPage = () => {
                     placeholder="you@example.com"
                     autoComplete="email"
                     required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    disabled={loading}
+                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-4 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
                 </div>
               </div>
 
               {/* Password */}
               <div>
-                <label htmlFor="password" className="mb-2 block text-sm font-semibold text-[#394740]">
+                <label
+                  htmlFor="password"
+                  className="mb-2 block text-sm font-semibold text-[#394740]"
+                >
                   Password
                 </label>
 
                 <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+                  <LockKeyhole
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]"
+                    size={19}
+                  />
+
                   <input
                     id="password"
                     name="password"
@@ -228,7 +321,8 @@ const SignUpPage = () => {
                     pattern="(?=.*[a-z])(?=.*[A-Z]).{6,}"
                     title="Password must contain uppercase and lowercase letters and at least 6 characters."
                     required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    disabled={loading}
+                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
 
                   <button
@@ -248,12 +342,19 @@ const SignUpPage = () => {
 
               {/* Confirm Password */}
               <div>
-                <label htmlFor="confirmPassword" className="mb-2 block text-sm font-semibold text-[#394740]">
+                <label
+                  htmlFor="confirmPassword"
+                  className="mb-2 block text-sm font-semibold text-[#394740]"
+                >
                   Confirm Password
                 </label>
 
                 <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]" size={19} />
+                  <LockKeyhole
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#91A197]"
+                    size={19}
+                  />
+
                   <input
                     id="confirmPassword"
                     name="confirmPassword"
@@ -261,16 +362,27 @@ const SignUpPage = () => {
                     placeholder="Confirm your password"
                     autoComplete="new-password"
                     required
-                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9]"
+                    disabled={loading}
+                    className="h-12 w-full rounded-xl border border-[#E5E9E4] bg-[#FCFDFC] pl-12 pr-12 text-sm text-[#394740] outline-none transition placeholder:text-gray-400 focus:border-[#A8BFAE] focus:ring-4 focus:ring-[#E8F0E9] disabled:opacity-60"
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    onClick={() =>
+                      setShowConfirmPassword(!showConfirmPassword)
+                    }
+                    aria-label={
+                      showConfirmPassword
+                        ? "Hide confirm password"
+                        : "Show confirm password"
+                    }
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#394740]"
                   >
-                    {showConfirmPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                    {showConfirmPassword ? (
+                      <EyeOff size={19} />
+                    ) : (
+                      <Eye size={19} />
+                    )}
                   </button>
                 </div>
               </div>
@@ -282,16 +394,26 @@ const SignUpPage = () => {
                   name="terms"
                   type="checkbox"
                   required
+                  disabled={loading}
                   className="mt-1 h-4 w-4 rounded border-gray-300 accent-[#7895A8]"
                 />
 
-                <label htmlFor="terms" className="text-xs leading-5 text-gray-500">
+                <label
+                  htmlFor="terms"
+                  className="text-xs leading-5 text-gray-500"
+                >
                   I agree to the{" "}
-                  <Link href="/terms" className="font-semibold text-[#607E6A] hover:underline">
+                  <Link
+                    href="/terms"
+                    className="font-semibold text-[#607E6A] hover:underline"
+                  >
                     Terms & Conditions
                   </Link>{" "}
                   and{" "}
-                  <Link href="/privacy-policy" className="font-semibold text-[#607E6A] hover:underline">
+                  <Link
+                    href="/privacy-policy"
+                    className="font-semibold text-[#607E6A] hover:underline"
+                  >
                     Privacy Policy
                   </Link>.
                 </label>
@@ -300,10 +422,20 @@ const SignUpPage = () => {
               {/* Submit */}
               <button
                 type="submit"
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#A8BFAE] text-sm font-bold text-[#29332F] shadow-sm transition hover:bg-[#91AD99] hover:shadow-md"
+                disabled={loading}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#A8BFAE] text-sm font-bold text-[#29332F] shadow-sm transition hover:bg-[#91AD99] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Create Account
-                <ArrowRight size={18} />
+                {loading ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin" />
+                    Creating Account...
+                  </>
+                ) : (
+                  <>
+                    Create Account
+                    <ArrowRight size={18} />
+                  </>
+                )}
               </button>
             </form>
 
@@ -317,6 +449,9 @@ const SignUpPage = () => {
               </Link>
             </p>
 
+            <p className="mt-6 text-center text-xs text-gray-400">
+              © 2026 PixelMart. All rights reserved.
+            </p>
           </div>
         </div>
       </div>

@@ -1,3 +1,5 @@
+
+import { Toaster } from "sonner";
 import type { ReactNode } from "react";
 
 interface AuthLayoutProps {
@@ -7,8 +9,14 @@ interface AuthLayoutProps {
 const AuthLayout = ({ children }: AuthLayoutProps) => {
   return (
     <>
-      <h2>Authentication related page</h2>
       {children}
+
+      <Toaster
+        position="top-right"
+        richColors
+        closeButton
+        duration={4000}
+      />
     </>
   );
 };
