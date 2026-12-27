@@ -1,18 +1,31 @@
-import { BestSellingProductsResponse, SellerMonthlyStatisticsResponse, SellerOverviewResponse } from "./seller";
 
+import type {
+  BestSellingProductsResponse,
+  SellerMonthlyStatisticsResponse,
+  SellerOverviewResponse,
+} from "./seller";
 
+import type {
+  CreateSellerProductInput,
+  CreateSellerProductResponse,
+  SellerCategoriesResponse,
+} from "@/types/seller-product";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
 
-async function sellerRequest<T>(endpoint: string): Promise<T> {
+async function sellerRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
   const response = await fetch(`${API_URL}${endpoint}`, {
-    method: "GET",
+    ...options,
     credentials: "include",
     cache: "no-store",
     headers: {
       Accept: "application/json",
+      ...options.headers,
     },
   });
 
@@ -31,7 +44,7 @@ async function sellerRequest<T>(endpoint: string): Promise<T> {
 
   if (!response.ok || data.success === false) {
     throw new Error(
-      data.message || "Unable to retrieve seller dashboard data."
+      data.message || "Unable to complete your request."
     );
   }
 
@@ -39,6 +52,7 @@ async function sellerRequest<T>(endpoint: string): Promise<T> {
 }
 
 export const sellerApi = {
+  // Seller dashboard
   getOverview(): Promise<SellerOverviewResponse> {
     return sellerRequest<SellerOverviewResponse>(
       "/api/seller/overview"
@@ -70,5 +84,28 @@ export const sellerApi = {
       monthlyStatistics: monthly.statistics,
       bestSellingProducts: bestSelling.products,
     };
+  },
+
+  // Product categories
+  getCategories(): Promise<SellerCategoriesResponse> {
+    return sellerRequest<SellerCategoriesResponse>(
+      "/api/seller/categories"
+    );
+  },
+
+  // Submit product
+  createProduct(
+    payload: CreateSellerProductInput
+  ): Promise<CreateSellerProductResponse> {
+    return sellerRequest<CreateSellerProductResponse>(
+      "/api/seller/products",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
   },
 };
