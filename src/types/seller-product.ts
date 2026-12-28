@@ -24,7 +24,13 @@ export interface CreateSellerProductInput {
   fileSize: number;
 }
 
-export interface CreatedSellerProduct {
+export type SellerProductStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "archived";
+
+export interface SellerProduct {
   id: string;
   productName: string;
   category: string;
@@ -39,18 +45,35 @@ export interface CreatedSellerProduct {
   fileType: string;
   fileSize: number;
   sellerId: string;
-  status: "pending" | "approved" | "rejected";
-  createdAt: string | Date;
-  updatedAt: string | Date;
+  status: SellerProductStatus;
+  sales: number;
+  rating: number;
+  rejectionReason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  archived?: boolean;
+}
+
+export interface SellerProductsResponse {
+  success: boolean;
+  total: number;
+  products: SellerProduct[];
+  message?: string;
+}
+
+export interface SellerProductResponse {
+  success: boolean;
+  product: SellerProduct;
+  message?: string;
 }
 
 export interface CreateSellerProductResponse {
   success: boolean;
   message: string;
-  product?: CreatedSellerProduct;
+  product?: SellerProduct;
 }
 
-export interface SellerApiError {
-  success: false;
+export interface ArchiveSellerProductResponse {
+  success: boolean;
   message: string;
 }
