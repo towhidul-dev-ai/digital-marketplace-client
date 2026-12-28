@@ -16,17 +16,16 @@
 //   ArchiveSellerProductResponse,
 // } from "@/types/seller-product";
 
-// import type {
-//   SellerSalesResponse,
-// } from "@/types/seller-sales";
-
-// import type {
-//   SellerEarningsResponse,
-// } from "@/types/seller-earnings";
+// import type { SellerSalesResponse } from "@/types/seller-sales";
+// import type { SellerEarningsResponse } from "@/types/seller-earnings";
 
 // const API_URL = (
 //   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 // ).replace(/\/+$/, "");
+
+// // ==========================================
+// // SELLER API REQUEST HANDLER
+// // ==========================================
 
 // async function sellerRequest<T>(
 //   endpoint: string,
@@ -67,6 +66,10 @@
 
 //   return data;
 // }
+
+// // ==========================================
+// // SELLER API
+// // ==========================================
 
 // export const sellerApi = {
 //   // ==========================================
@@ -172,9 +175,15 @@
 //   getSales(): Promise<SellerSalesResponse> {
 //     return sellerRequest("/api/seller/sales");
 //   },
+
+//   // ==========================================
+//   // SELLER EARNINGS
+//   // ==========================================
+
+//   getEarnings(): Promise<SellerEarningsResponse> {
+//     return sellerRequest("/api/seller/earnings");
+//   },
 // };
-
-
 
 import type {
   BestSellingProductsResponse,
@@ -193,6 +202,7 @@ import type {
 
 import type { SellerSalesResponse } from "@/types/seller-sales";
 import type { SellerEarningsResponse } from "@/types/seller-earnings";
+import type { SellerReviewsResponse } from "@/types/seller-reviews";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -216,10 +226,23 @@ async function sellerRequest<T>(
     },
   });
 
-  const data = (await response.json()) as T & {
+  const responseText = await response.text();
+
+  let data: (T & {
     success?: boolean;
     message?: string;
-  };
+  }) | null = null;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText) as T & {
+        success?: boolean;
+        message?: string;
+      };
+    } catch {
+      throw new Error("The server returned an invalid response.");
+    }
+  }
 
   if (response.status === 401) {
     throw new Error(
@@ -233,10 +256,14 @@ async function sellerRequest<T>(
     );
   }
 
-  if (!response.ok || data.success === false) {
+  if (!response.ok || data?.success === false) {
     throw new Error(
-      data.message || "Unable to complete your request."
+      data?.message || "Unable to complete your request."
     );
+  }
+
+  if (!data) {
+    throw new Error("The server returned an empty response.");
   }
 
   return data;
@@ -265,9 +292,13 @@ export const sellerApi = {
 
   async getDashboardData() {
     const [overview, monthly, bestSelling] = await Promise.all([
-      this.getOverview(),
-      this.getMonthlyStatistics(),
-      this.getBestSellingProducts(),
+      sellerRequest<SellerOverviewResponse>("/api/seller/overview"),
+      sellerRequest<SellerMonthlyStatisticsResponse>(
+        "/api/seller/monthly-statistics"
+      ),
+      sellerRequest<BestSellingProductsResponse>(
+        "/api/seller/best-selling-products"
+      ),
     ]);
 
     return {
@@ -357,5 +388,30 @@ export const sellerApi = {
 
   getEarnings(): Promise<SellerEarningsResponse> {
     return sellerRequest("/api/seller/earnings");
+  },
+
+  // ==========================================
+  // SELLER REVIEWS
+  // ==========================================
+
+  getReviews(filters?: {
+    productId?: string;
+    rating?: number;
+  }): Promise<SellerReviewsResponse> {
+    const params = new URLSearchParams();
+
+    if (filters?.productId) {
+      params.set("productId", filters.productId);
+    }
+
+    if (filters?.rating) {
+      params.set("rating", String(filters.rating));
+    }
+
+    const query = params.toString();
+
+    return sellerRequest(
+      `/api/seller/reviews${query ? `?${query}` : ""}`
+    );
   },
 };
