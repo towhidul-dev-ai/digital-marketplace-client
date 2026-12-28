@@ -1,4 +1,5 @@
 
+
 // import type {
 //   BestSellingProductsResponse,
 //   SellerMonthlyStatisticsResponse,
@@ -9,6 +10,9 @@
 //   CreateSellerProductInput,
 //   CreateSellerProductResponse,
 //   SellerCategoriesResponse,
+//   SellerProductsResponse,
+//   SellerProductResponse,
+//   ArchiveSellerProductResponse,
 // } from "@/types/seller-product";
 
 // const API_URL = (
@@ -43,32 +47,24 @@
 //   }
 
 //   if (!response.ok || data.success === false) {
-//     throw new Error(
-//       data.message || "Unable to complete your request."
-//     );
+//     throw new Error(data.message || "Unable to complete your request.");
 //   }
 
 //   return data;
 // }
 
 // export const sellerApi = {
-//   // Seller dashboard
+//   // Dashboard
 //   getOverview(): Promise<SellerOverviewResponse> {
-//     return sellerRequest<SellerOverviewResponse>(
-//       "/api/seller/overview"
-//     );
+//     return sellerRequest("/api/seller/overview");
 //   },
 
 //   getMonthlyStatistics(): Promise<SellerMonthlyStatisticsResponse> {
-//     return sellerRequest<SellerMonthlyStatisticsResponse>(
-//       "/api/seller/monthly-statistics"
-//     );
+//     return sellerRequest("/api/seller/monthly-statistics");
 //   },
 
 //   getBestSellingProducts(): Promise<BestSellingProductsResponse> {
-//     return sellerRequest<BestSellingProductsResponse>(
-//       "/api/seller/best-selling-products"
-//     );
+//     return sellerRequest("/api/seller/best-selling-products");
 //   },
 
 //   async getDashboardData() {
@@ -88,19 +84,43 @@
 
 //   // Product categories
 //   getCategories(): Promise<SellerCategoriesResponse> {
-//     return sellerRequest<SellerCategoriesResponse>(
-//       "/api/seller/categories"
-//     );
+//     return sellerRequest("/api/seller/categories");
 //   },
 
-//   // Submit product
+//   // Create product
 //   createProduct(
 //     payload: CreateSellerProductInput
 //   ): Promise<CreateSellerProductResponse> {
-//     return sellerRequest<CreateSellerProductResponse>(
-//       "/api/seller/products",
+//     return sellerRequest("/api/seller/products", {
+//       method: "POST",
+//       headers: {
+//         "Content-Type": "application/json",
+//       },
+//       body: JSON.stringify(payload),
+//     });
+//   },
+
+//   // Get all seller products
+//   getProducts(): Promise<SellerProductsResponse> {
+//     return sellerRequest("/api/seller/products");
+//   },
+
+//   // Get one seller product
+//   getProduct(id: string): Promise<SellerProductResponse> {
+//     return sellerRequest(
+//       `/api/seller/products/${encodeURIComponent(id)}`
+//     );
+//   },
+
+//   // Update product
+//   updateProduct(
+//     id: string,
+//     payload: Partial<CreateSellerProductInput>
+//   ): Promise<SellerProductResponse> {
+//     return sellerRequest(
+//       `/api/seller/products/${encodeURIComponent(id)}`,
 //       {
-//         method: "POST",
+//         method: "PATCH",
 //         headers: {
 //           "Content-Type": "application/json",
 //         },
@@ -108,7 +128,21 @@
 //       }
 //     );
 //   },
+
+//   // Archive product
+//   archiveProduct(
+//     id: string
+//   ): Promise<ArchiveSellerProductResponse> {
+//     return sellerRequest(
+//       `/api/seller/products/${encodeURIComponent(id)}`,
+//       {
+//         method: "DELETE",
+//       }
+//     );
+//   },
 // };
+
+
 
 import type {
   BestSellingProductsResponse,
@@ -124,6 +158,10 @@ import type {
   SellerProductResponse,
   ArchiveSellerProductResponse,
 } from "@/types/seller-product";
+
+import type {
+  SellerSalesResponse,
+} from "@/types/seller-sales";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -149,22 +187,31 @@ async function sellerRequest<T>(
   };
 
   if (response.status === 401) {
-    throw new Error("Please sign in to access your seller dashboard.");
+    throw new Error(
+      "Please sign in to access your seller dashboard."
+    );
   }
 
   if (response.status === 403) {
-    throw new Error("Your account does not have seller access.");
+    throw new Error(
+      "Your account does not have seller access."
+    );
   }
 
   if (!response.ok || data.success === false) {
-    throw new Error(data.message || "Unable to complete your request.");
+    throw new Error(
+      data.message || "Unable to complete your request."
+    );
   }
 
   return data;
 }
 
 export const sellerApi = {
-  // Dashboard
+  // ==========================================
+  // SELLER DASHBOARD
+  // ==========================================
+
   getOverview(): Promise<SellerOverviewResponse> {
     return sellerRequest("/api/seller/overview");
   },
@@ -192,12 +239,18 @@ export const sellerApi = {
     };
   },
 
-  // Product categories
+  // ==========================================
+  // PRODUCT CATEGORIES
+  // ==========================================
+
   getCategories(): Promise<SellerCategoriesResponse> {
     return sellerRequest("/api/seller/categories");
   },
 
-  // Create product
+  // ==========================================
+  // CREATE PRODUCT
+  // ==========================================
+
   createProduct(
     payload: CreateSellerProductInput
   ): Promise<CreateSellerProductResponse> {
@@ -210,19 +263,20 @@ export const sellerApi = {
     });
   },
 
-  // Get all seller products
+  // ==========================================
+  // SELLER PRODUCTS
+  // ==========================================
+
   getProducts(): Promise<SellerProductsResponse> {
     return sellerRequest("/api/seller/products");
   },
 
-  // Get one seller product
   getProduct(id: string): Promise<SellerProductResponse> {
     return sellerRequest(
       `/api/seller/products/${encodeURIComponent(id)}`
     );
   },
 
-  // Update product
   updateProduct(
     id: string,
     payload: Partial<CreateSellerProductInput>
@@ -239,7 +293,6 @@ export const sellerApi = {
     );
   },
 
-  // Archive product
   archiveProduct(
     id: string
   ): Promise<ArchiveSellerProductResponse> {
@@ -249,5 +302,13 @@ export const sellerApi = {
         method: "DELETE",
       }
     );
+  },
+
+  // ==========================================
+  // SELLER SALES
+  // ==========================================
+
+  getSales(): Promise<SellerSalesResponse> {
+    return sellerRequest("/api/seller/sales");
   },
 };
