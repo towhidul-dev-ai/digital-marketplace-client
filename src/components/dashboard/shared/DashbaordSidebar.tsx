@@ -114,6 +114,11 @@ const roleNavigation: Record<UserRole, NavigationItem[]> = {
       icon: ShoppingCart,
     },
     {
+      title: "Earnings",
+      url: "/dashboard/seller/earnings",
+      icon: ShoppingCart,
+    },
+    {
       title: "Reviews",
       url: "/dashboard/seller/reviews",
       icon: Star,

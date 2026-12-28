@@ -1,5 +1,6 @@
 
 
+
 // import type {
 //   BestSellingProductsResponse,
 //   SellerMonthlyStatisticsResponse,
@@ -14,6 +15,14 @@
 //   SellerProductResponse,
 //   ArchiveSellerProductResponse,
 // } from "@/types/seller-product";
+
+// import type {
+//   SellerSalesResponse,
+// } from "@/types/seller-sales";
+
+// import type {
+//   SellerEarningsResponse,
+// } from "@/types/seller-earnings";
 
 // const API_URL = (
 //   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -39,22 +48,31 @@
 //   };
 
 //   if (response.status === 401) {
-//     throw new Error("Please sign in to access your seller dashboard.");
+//     throw new Error(
+//       "Please sign in to access your seller dashboard."
+//     );
 //   }
 
 //   if (response.status === 403) {
-//     throw new Error("Your account does not have seller access.");
+//     throw new Error(
+//       "Your account does not have seller access."
+//     );
 //   }
 
 //   if (!response.ok || data.success === false) {
-//     throw new Error(data.message || "Unable to complete your request.");
+//     throw new Error(
+//       data.message || "Unable to complete your request."
+//     );
 //   }
 
 //   return data;
 // }
 
 // export const sellerApi = {
-//   // Dashboard
+//   // ==========================================
+//   // SELLER DASHBOARD
+//   // ==========================================
+
 //   getOverview(): Promise<SellerOverviewResponse> {
 //     return sellerRequest("/api/seller/overview");
 //   },
@@ -82,12 +100,18 @@
 //     };
 //   },
 
-//   // Product categories
+//   // ==========================================
+//   // PRODUCT CATEGORIES
+//   // ==========================================
+
 //   getCategories(): Promise<SellerCategoriesResponse> {
 //     return sellerRequest("/api/seller/categories");
 //   },
 
-//   // Create product
+//   // ==========================================
+//   // CREATE PRODUCT
+//   // ==========================================
+
 //   createProduct(
 //     payload: CreateSellerProductInput
 //   ): Promise<CreateSellerProductResponse> {
@@ -100,19 +124,20 @@
 //     });
 //   },
 
-//   // Get all seller products
+//   // ==========================================
+//   // SELLER PRODUCTS
+//   // ==========================================
+
 //   getProducts(): Promise<SellerProductsResponse> {
 //     return sellerRequest("/api/seller/products");
 //   },
 
-//   // Get one seller product
 //   getProduct(id: string): Promise<SellerProductResponse> {
 //     return sellerRequest(
 //       `/api/seller/products/${encodeURIComponent(id)}`
 //     );
 //   },
 
-//   // Update product
 //   updateProduct(
 //     id: string,
 //     payload: Partial<CreateSellerProductInput>
@@ -129,7 +154,6 @@
 //     );
 //   },
 
-//   // Archive product
 //   archiveProduct(
 //     id: string
 //   ): Promise<ArchiveSellerProductResponse> {
@@ -139,6 +163,14 @@
 //         method: "DELETE",
 //       }
 //     );
+//   },
+
+//   // ==========================================
+//   // SELLER SALES
+//   // ==========================================
+
+//   getSales(): Promise<SellerSalesResponse> {
+//     return sellerRequest("/api/seller/sales");
 //   },
 // };
 
@@ -159,13 +191,16 @@ import type {
   ArchiveSellerProductResponse,
 } from "@/types/seller-product";
 
-import type {
-  SellerSalesResponse,
-} from "@/types/seller-sales";
+import type { SellerSalesResponse } from "@/types/seller-sales";
+import type { SellerEarningsResponse } from "@/types/seller-earnings";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
+
+// ==========================================
+// SELLER API REQUEST HANDLER
+// ==========================================
 
 async function sellerRequest<T>(
   endpoint: string,
@@ -206,6 +241,10 @@ async function sellerRequest<T>(
 
   return data;
 }
+
+// ==========================================
+// SELLER API
+// ==========================================
 
 export const sellerApi = {
   // ==========================================
@@ -310,5 +349,13 @@ export const sellerApi = {
 
   getSales(): Promise<SellerSalesResponse> {
     return sellerRequest("/api/seller/sales");
+  },
+
+  // ==========================================
+  // SELLER EARNINGS
+  // ==========================================
+
+  getEarnings(): Promise<SellerEarningsResponse> {
+    return sellerRequest("/api/seller/earnings");
   },
 };
