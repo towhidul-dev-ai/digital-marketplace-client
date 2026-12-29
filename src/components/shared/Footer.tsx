@@ -42,7 +42,7 @@ const socialLinks = [
 ];
 
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
+//   const currentYear = new Date().getFullYear();
 
   return (
     <footer className="border-t border-[#E5E9E4] bg-[#F8FAF8]">
@@ -187,7 +187,7 @@ export default function Footer() {
       <div className="border-t border-[#E3E9E3] bg-white">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-5 sm:px-6 md:flex-row lg:px-8">
           <p className="text-center text-xs text-[#89938C]">
-            © {currentYear} PixelMart. All rights reserved.
+            ©  PixelMart. All rights reserved.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-5">
