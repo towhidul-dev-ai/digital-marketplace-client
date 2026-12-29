@@ -1,8 +1,10 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+
 import {
   ArrowLeft,
   PackageOpen,
@@ -14,7 +16,13 @@ import { featuredProductsApi } from "@/lib/featured-products-api";
 
 import ProductDetailsView from "@/components/products/ProductDetailsView";
 
-import type { PublicProductDetails } from "@/types/featured-product";
+import type {
+  PublicProductDetails,
+} from "@/types/featured-product";
+
+// ============================================
+// PRODUCT DETAILS SKELETON
+// ============================================
 
 function ProductDetailsSkeleton() {
   return (
@@ -38,7 +46,11 @@ function ProductDetailsSkeleton() {
   );
 }
 
-export default function ProductDetailsPage() {
+// ============================================
+// PRODUCT DETAILS CONTENT
+// ============================================
+
+function ProductDetailsContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
 
@@ -56,6 +68,12 @@ export default function ProductDetailsPage() {
 
   const [error, setError] = useState<string | null>(null);
 
+  const [retryKey, setRetryKey] = useState(0);
+
+  // ============================================
+  // FETCH PRODUCT DETAILS
+  // ============================================
+
   useEffect(() => {
     let active = true;
 
@@ -68,7 +86,9 @@ export default function ProductDetailsPage() {
           await featuredProductsApi.getProductDetails(productId);
 
         if (!result.success || !result.product) {
-          throw new Error("Product information is unavailable.");
+          throw new Error(
+            "Product information is unavailable."
+          );
         }
 
         if (active) {
@@ -76,6 +96,8 @@ export default function ProductDetailsPage() {
         }
       } catch (err) {
         if (active) {
+          setProduct(null);
+
           setError(
             err instanceof Error
               ? err.message
@@ -89,26 +111,36 @@ export default function ProductDetailsPage() {
       }
     }
 
-    if (productId) {
-      void loadProduct();
-    } else {
+    if (!productId) {
       setError("Invalid product ID.");
+      setProduct(null);
       setLoading(false);
+
+      return () => {
+        active = false;
+      };
     }
+
+    void loadProduct();
 
     return () => {
       active = false;
     };
-  }, [productId]);
+  }, [productId, retryKey]);
+
+  // ============================================
+  // BUY NOW
+  // ============================================
 
   function handleBuyNow() {
     const checkoutUrl =
       `/checkout?productId=${encodeURIComponent(productId)}`;
 
     if (!session?.user) {
-      router.push(
-        `/login?callbackURL=${encodeURIComponent(checkoutUrl)}`
-      );
+      const loginUrl =
+        `/login?callbackURL=${encodeURIComponent(checkoutUrl)}`;
+
+      router.push(loginUrl);
 
       return;
     }
@@ -116,18 +148,29 @@ export default function ProductDetailsPage() {
     router.push(checkoutUrl);
   }
 
+  // ============================================
+  // LOADING STATE
+  // ============================================
+
   if (loading || sessionLoading) {
     return <ProductDetailsSkeleton />;
   }
+
+  // ============================================
+  // ERROR STATE
+  // ============================================
 
   if (error || !product) {
     return (
       <main className="flex min-h-[70vh] items-center justify-center bg-[#F8FAF8] px-4 py-16">
         <div className="max-w-md text-center">
-          <PackageOpen
-            size={48}
-            className="mx-auto text-[#9AA99E]"
-          />
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8F0E9]">
+            <PackageOpen
+              size={34}
+              strokeWidth={1.4}
+              className="text-[#607E6A]"
+            />
+          </div>
 
           <h1 className="mt-5 text-2xl font-bold text-[#394740]">
             Product unavailable
@@ -140,8 +183,10 @@ export default function ProductDetailsPage() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#C9D5CC] px-5 py-3 text-sm font-semibold text-[#394740] transition hover:bg-white"
+              onClick={() =>
+                setRetryKey((previous) => previous + 1)
+              }
+              className="inline-flex items-center gap-2 rounded-xl border border-[#C9D5CC] bg-white px-5 py-3 text-sm font-semibold text-[#394740] transition hover:bg-[#F1F5F1]"
             >
               <RefreshCw size={16} />
               Try Again
@@ -160,11 +205,27 @@ export default function ProductDetailsPage() {
     );
   }
 
+  // ============================================
+  // PRODUCT DETAILS
+  // ============================================
+
   return (
     <ProductDetailsView
       product={product}
       isAuthenticated={Boolean(session?.user)}
       onBuyNow={handleBuyNow}
     />
+  );
+}
+
+// ============================================
+// PAGE COMPONENT WITH SUSPENSE
+// ============================================
+
+export default function ProductDetailsPage() {
+  return (
+    <Suspense fallback={<ProductDetailsSkeleton />}>
+      <ProductDetailsContent />
+    </Suspense>
   );
 }
