@@ -1,3 +1,4 @@
+import Footer from "@/components/shared/Footer";
 import Navbar from "@/components/shared/Navbar";
 import type { ReactNode } from "react";
 
@@ -10,6 +11,7 @@ const RootLayout = ({ children }: AuthLayoutProps) => {
     <>
       <Navbar></Navbar>
       {children}
+      <Footer></Footer>
     </>
   );
 };
