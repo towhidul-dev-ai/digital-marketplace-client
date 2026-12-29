@@ -2,7 +2,8 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
 
 import {
   Search,
@@ -11,6 +12,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Eye,
+  ShoppingBag,
+  Tag,
 } from "lucide-react";
 
 import ProductSearch from "@/components/shared/ProductSearch";
@@ -28,11 +32,26 @@ const INITIAL_PAGINATION: PublicProductsPagination = {
   totalPages: 0,
 };
 
-function formatPrice(price: number) {
+function formatPrice(price: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
   }).format(price);
+}
+
+function getProductPrice(product: PublicProduct): number {
+  const discountPrice = product.discountPrice;
+
+  if (
+    discountPrice !== null &&
+    Number.isFinite(discountPrice) &&
+    discountPrice >= 0 &&
+    discountPrice < product.regularPrice
+  ) {
+    return discountPrice;
+  }
+
+  return product.regularPrice;
 }
 
 function ProductCard({
@@ -40,19 +59,19 @@ function ProductCard({
 }: {
   product: PublicProduct;
 }) {
-  const price =
-    product.discountPrice !== null &&
-    product.discountPrice >= 0 &&
-    product.discountPrice < product.regularPrice
-      ? product.discountPrice
-      : product.regularPrice;
-
+  const price = getProductPrice(product);
   const hasDiscount = price < product.regularPrice;
 
+  const detailsUrl = `/products/${encodeURIComponent(product.id)}`;
+
   return (
-    <article className="group overflow-hidden rounded-2xl border border-[#E5E9E4] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#B9CCBD] hover:shadow-[0_14px_35px_rgba(57,71,64,0.09)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E9E4] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#B9CCBD] hover:shadow-[0_14px_35px_rgba(57,71,64,0.09)]">
       {/* Product Image */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#F1F5F1]">
+      <Link
+        href={detailsUrl}
+        aria-label={`View ${product.productName} details`}
+        className="relative block aspect-[4/3] overflow-hidden bg-[#F1F5F1]"
+      >
         {product.thumbnail ? (
           <img
             src={product.thumbnail}
@@ -71,7 +90,7 @@ function ProductCard({
         )}
 
         <span className="absolute left-3 top-3 rounded-lg border border-white/70 bg-white/90 px-3 py-1.5 text-[10px] font-bold text-[#607E6A] shadow-sm backdrop-blur-sm">
-          {product.category}
+          {product.category || "Other"}
         </span>
 
         {hasDiscount && (
@@ -79,58 +98,71 @@ function ProductCard({
             Discount
           </span>
         )}
-      </div>
+      </Link>
 
       {/* Product Information */}
-      <div className="p-5">
+      <div className="flex flex-1 flex-col p-5">
+        {/* Creator */}
         <div className="mb-3 flex items-center gap-2">
           {product.creatorImage ? (
             <img
               src={product.creatorImage}
-              alt=""
+              alt={`${product.creatorName} profile`}
+              loading="lazy"
               className="h-6 w-6 rounded-full object-cover"
             />
           ) : (
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E8F0E9] text-[10px] font-bold text-[#607E6A]">
-              {product.creatorName.charAt(0).toUpperCase()}
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E8F0E9] text-[10px] font-bold text-[#607E6A]">
+              {product.creatorName?.charAt(0).toUpperCase() || "C"}
             </div>
           )}
 
           <span className="truncate text-xs font-medium text-[#89938C]">
-            By {product.creatorName}
+            By {product.creatorName || "Creator"}
           </span>
         </div>
 
-        <h2 className="line-clamp-1 text-base font-bold text-[#394740] transition-colors group-hover:text-[#607E6A]">
-          {product.productName}
-        </h2>
+        {/* Name */}
+        <Link href={detailsUrl}>
+          <h2 className="line-clamp-1 text-base font-bold text-[#394740] transition-colors hover:text-[#607E6A]">
+            {product.productName}
+          </h2>
+        </Link>
 
+        {/* Description */}
         <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-[#89938C]">
-          {product.shortDescription || "Explore this digital resource."}
+          {product.shortDescription ||
+            "Explore this digital resource and discover what it offers."}
         </p>
 
         {/* Tags */}
         {product.tags.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {product.tags.slice(0, 3).map((tag) => (
+            {product.tags.slice(0, 3).map((tag, index) => (
               <span
-                key={tag}
+                key={`${tag}-${index}`}
                 className="rounded-md bg-[#F1F5F1] px-2 py-1 text-[10px] font-medium text-[#718077]"
               >
                 {tag}
               </span>
             ))}
+
+            {product.tags.length > 3 && (
+              <span className="rounded-md bg-[#F1F5F1] px-2 py-1 text-[10px] font-medium text-[#718077]">
+                +{product.tags.length - 3}
+              </span>
+            )}
           </div>
         )}
 
-        {/* Price */}
-        <div className="mt-5 flex items-center justify-between border-t border-[#EDF0ED] pt-4">
+        {/* Price and File Type */}
+        <div className="mt-auto flex items-center justify-between border-t border-[#EDF0ED] pt-4 mt-5">
           <div>
             <p className="text-[10px] font-medium text-[#89938C]">
               Price
             </p>
 
-            <div className="mt-1 flex items-center gap-2">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="text-lg font-extrabold text-[#394740]">
                 {formatPrice(price)}
               </span>
@@ -143,9 +175,29 @@ function ProductCard({
             </div>
           </div>
 
-          <span className="rounded-lg bg-[#E8F0E9] px-3 py-2 text-[10px] font-bold uppercase text-[#607E6A]">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F0E9] px-3 py-2 text-[10px] font-bold uppercase text-[#607E6A]">
+            <Tag size={12} />
             {product.fileType || "Digital"}
           </span>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <Link
+            href={detailsUrl}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#DCE5DD] bg-white px-3 py-3 text-xs font-bold text-[#394740] transition hover:border-[#B9CCBD] hover:bg-[#F1F5F1]"
+          >
+            <Eye size={15} />
+            View Details
+          </Link>
+
+          <Link
+            href={detailsUrl}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#394740] px-3 py-3 text-xs font-bold text-white transition hover:bg-[#607E6A]"
+          >
+            <ShoppingBag size={15} />
+            Buy Now
+          </Link>
         </div>
       </div>
     </article>
@@ -162,6 +214,10 @@ function ProductCardSkeleton() {
         <div className="h-5 w-3/4 animate-pulse rounded bg-[#E8F0E9]" />
         <div className="h-4 w-full animate-pulse rounded bg-[#E8F0E9]" />
         <div className="h-7 w-24 animate-pulse rounded bg-[#E8F0E9]" />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="h-11 animate-pulse rounded-xl bg-[#E8F0E9]" />
+          <div className="h-11 animate-pulse rounded-xl bg-[#E8F0E9]" />
+        </div>
       </div>
     </div>
   );
@@ -169,6 +225,8 @@ function ProductCardSkeleton() {
 
 function ExploreProductsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+
   const search = searchParams.get("search") || "";
 
   const [products, setProducts] = useState<PublicProduct[]>([]);
@@ -178,6 +236,7 @@ function ExploreProductsContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -201,13 +260,13 @@ function ExploreProductsContent() {
 
         setProducts(response.products);
         setPagination(response.pagination);
-      } catch (error) {
+      } catch (fetchError) {
         if (!isActive) return;
 
         setProducts([]);
         setError(
-          error instanceof Error
-            ? error.message
+          fetchError instanceof Error
+            ? fetchError.message
             : "Unable to load products."
         );
       } finally {
@@ -222,19 +281,23 @@ function ExploreProductsContent() {
     return () => {
       isActive = false;
     };
-  }, [search, currentPage]);
+  }, [search, currentPage, retryKey]);
 
   const clearSearch = () => {
-    window.history.pushState(null, "", "/explore");
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    router.push("/explore");
   };
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
+
     window.scrollTo({
       top: 0,
       behavior: "smooth",
     });
+  };
+
+  const handleRetry = () => {
+    setRetryKey((previous) => previous + 1);
   };
 
   return (
@@ -327,7 +390,7 @@ function ExploreProductsContent() {
 
             <button
               type="button"
-              onClick={() => setCurrentPage((page) => page)}
+              onClick={handleRetry}
               className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#394740] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#607E6A]"
             >
               <RefreshCw size={15} />

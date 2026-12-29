@@ -1,5 +1,6 @@
 import FeaturedProducts from "@/components/home/FeaturedProducts";
 import HeroSection from "@/components/home/HeroSection";
+import HomeSections from "@/components/home/HomeSections";
 
 
 export default function Home() {
@@ -7,6 +8,7 @@ export default function Home() {
   <>
    <HeroSection></HeroSection>
    <FeaturedProducts></FeaturedProducts>
+   <HomeSections></HomeSections>
    </>
   );
 }
