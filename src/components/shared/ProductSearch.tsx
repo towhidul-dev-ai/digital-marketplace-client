@@ -2,8 +2,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X, ArrowRight } from "lucide-react";
+
+import {
+  Search,
+  X,
+  ArrowRight,
+} from "lucide-react";
 
 interface ProductSearchProps {
   initialQuery?: string;
@@ -17,23 +23,35 @@ export default function ProductSearch({
   variant = "hero",
 }: ProductSearchProps) {
   const router = useRouter();
+
   const [query, setQuery] = useState(initialQuery);
 
   useEffect(() => {
     setQuery(initialQuery);
   }, [initialQuery]);
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    // Preserve existing Explore filters.
+    const params = new URLSearchParams(window.location.search);
 
     const keyword = query.trim();
 
-    if (!keyword) {
-      router.push("/explore");
-      return;
+    if (keyword) {
+      params.set("search", keyword);
+    } else {
+      params.delete("search");
     }
 
-    router.push(`/explore?search=${encodeURIComponent(keyword)}`);
+    // New search starts from the first page.
+    params.delete("page");
+
+    const queryString = params.toString();
+
+    router.push(
+      queryString ? `/explore?${queryString}` : "/explore"
+    );
   };
 
   const isHero = variant === "hero";

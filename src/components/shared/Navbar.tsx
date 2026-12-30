@@ -553,7 +553,7 @@ const navLinks = [
   },
   {
     name: "Become a Seller",
-    href: "/become-a-seller",
+    href: "/become-seller",
     icon: Store,
   },
 ];

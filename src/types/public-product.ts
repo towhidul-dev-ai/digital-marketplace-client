@@ -14,7 +14,7 @@ export interface PublicProduct {
   creatorName: string;
   creatorImage: string;
   createdAt: string | null;
-  rating: unknown;
+  rating: number | null;
   salesCount: number;
 }
 
@@ -25,9 +25,24 @@ export interface PublicProductsPagination {
   totalPages: number;
 }
 
+export interface PublicProductsFilters {
+  search: string;
+  category: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  rating: number | null;
+  fileType: string;
+  sort:
+    | "newest"
+    | "price-asc"
+    | "price-desc"
+    | "best-selling";
+}
+
 export interface PublicProductsResponse {
   success: boolean;
   products: PublicProduct[];
   pagination: PublicProductsPagination;
-  search: string;
+  filters?: PublicProductsFilters;
+  search?: string;
 }

@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -23,13 +24,20 @@ import {
 
 import { toast } from "sonner";
 
-import { adminSellerApplicationsApi } from "@/lib/admin-seller-applications-api";
+import {
+  sellerApplicationApi,
+} from "@/lib/seller-application-api";
 
 import type {
   SellerApplication,
   SellerApplicationStatistics,
   SellerApplicationStatus,
-} from "@/types/seller-application";
+  SellerApplicationFilter,
+} from "@/lib/seller-application-api";
+
+// ---------------------------------------------
+// Constants
+// ---------------------------------------------
 
 const EMPTY_STATISTICS: SellerApplicationStatistics = {
   total: 0,
@@ -39,6 +47,16 @@ const EMPTY_STATISTICS: SellerApplicationStatistics = {
 };
 
 const LIMIT = 10;
+
+// ---------------------------------------------
+// Helpers
+// ---------------------------------------------
+
+function getApplicationId(
+  application: SellerApplication
+): string {
+  return application._id || application.id;
+}
 
 function formatDate(date: string | null): string {
   if (!date) return "N/A";
@@ -56,7 +74,9 @@ function formatDate(date: string | null): string {
   });
 }
 
-function getStatusStyles(status: SellerApplicationStatus): string {
+function getStatusStyles(
+  status: SellerApplicationStatus
+): string {
   switch (status) {
     case "approved":
       return "bg-green-100 text-green-700";
@@ -85,6 +105,10 @@ function StatusBadge({
   );
 }
 
+// ---------------------------------------------
+// Statistic Card
+// ---------------------------------------------
+
 function StatisticCard({
   title,
   value,
@@ -100,7 +124,9 @@ function StatisticCard({
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-gray-500">{title}</p>
+          <p className="text-sm font-medium text-gray-500">
+            {title}
+          </p>
 
           <p className="mt-2 text-2xl font-bold text-gray-900">
             {value.toLocaleString()}
@@ -115,11 +141,19 @@ function StatisticCard({
   );
 }
 
+// ---------------------------------------------
+// Main Admin Seller Applications Page
+// ---------------------------------------------
+
 export default function AdminSellerApplicationsPage() {
-  const [applications, setApplications] = useState<SellerApplication[]>([]);
+  const [applications, setApplications] = useState<
+    SellerApplication[]
+  >([]);
 
   const [statistics, setStatistics] =
-    useState<SellerApplicationStatistics>(EMPTY_STATISTICS);
+    useState<SellerApplicationStatistics>(
+      EMPTY_STATISTICS
+    );
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -129,21 +163,26 @@ export default function AdminSellerApplicationsPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+
+  const [status, setStatus] =
+    useState<SellerApplicationFilter>("all");
 
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalApplications, setTotalApplications] = useState(0);
+  const [totalApplications, setTotalApplications] =
+    useState(0);
 
   const [selectedApplication, setSelectedApplication] =
     useState<SellerApplication | null>(null);
-
-  const [detailsLoading, setDetailsLoading] = useState(false);
 
   const [rejectingApplication, setRejectingApplication] =
     useState<SellerApplication | null>(null);
 
   const [rejectionReason, setRejectionReason] = useState("");
+
+  // -------------------------------------------
+  // Load Applications
+  // -------------------------------------------
 
   const loadApplications = useCallback(
     async (isRefresh = false) => {
@@ -157,20 +196,30 @@ export default function AdminSellerApplicationsPage() {
         }
 
         const response =
-          await adminSellerApplicationsApi.getApplications({
+          await sellerApplicationApi.getApplications({
             page,
             limit: LIMIT,
             search,
             status,
           });
 
-        setApplications(response.applications);
-        setStatistics(response.statistics);
-        setTotalApplications(
-          response.pagination.totalApplications
+        setApplications(response.applications || []);
+
+        setStatistics(
+          response.statistics || EMPTY_STATISTICS
         );
+
+        setTotalApplications(
+          response.pagination.totalResults ??
+            response.pagination.totalApplications ??
+            0
+        );
+
         setTotalPages(
-          Math.max(1, response.pagination.totalPages)
+          Math.max(
+            1,
+            response.pagination.totalPages || 1
+          )
         );
       } catch (err) {
         const message =
@@ -179,6 +228,7 @@ export default function AdminSellerApplicationsPage() {
             : "Failed to load seller applications.";
 
         setError(message);
+        setApplications([]);
         toast.error(message);
       } finally {
         setLoading(false);
@@ -189,45 +239,58 @@ export default function AdminSellerApplicationsPage() {
   );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setPage(1);
-      setSearch(searchInput.trim());
-    }, 400);
-
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
     loadApplications();
   }, [loadApplications]);
 
-  const handleStatusChange = (value: string) => {
+  // -------------------------------------------
+  // Search Debounce
+  // -------------------------------------------
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const nextSearch = searchInput.trim();
+
+      if (nextSearch !== search) {
+        setPage(1);
+        setSearch(nextSearch);
+      }
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [searchInput, search]);
+
+  // -------------------------------------------
+  // Status Filter
+  // -------------------------------------------
+
+  const handleStatusChange = (
+    value: SellerApplicationFilter
+  ) => {
     setStatus(value);
     setPage(1);
   };
 
-  const handleViewApplication = async (id: string) => {
-    try {
-      setDetailsLoading(true);
+  // -------------------------------------------
+  // View Application Details
+  // -------------------------------------------
 
-      const response =
-        await adminSellerApplicationsApi.getApplication(id);
-
-      setSelectedApplication(response.application);
-    } catch (err) {
-      toast.error(
-        err instanceof Error
-          ? err.message
-          : "Failed to load application details."
-      );
-    } finally {
-      setDetailsLoading(false);
-    }
+  const handleViewApplication = (
+    application: SellerApplication
+  ) => {
+    setSelectedApplication(application);
   };
 
-  const handleApprove = async (application: SellerApplication) => {
+  // -------------------------------------------
+  // Approve Application
+  // -------------------------------------------
+
+  const handleApprove = async (
+    application: SellerApplication
+  ) => {
     const confirmed = window.confirm(
-      `Approve the seller application from ${application.fullName}? Their account role will change to seller.`
+      `Approve the seller application from ${
+        application.fullName || "this applicant"
+      }? Their account role will change to seller.`
     );
 
     if (!confirmed) return;
@@ -236,11 +299,14 @@ export default function AdminSellerApplicationsPage() {
       setActionLoading(true);
 
       const response =
-        await adminSellerApplicationsApi.approveApplication(
-          application.id
+        await sellerApplicationApi.approveApplication(
+          getApplicationId(application)
         );
 
-      toast.success(response.message);
+      toast.success(
+        response.message ||
+          "Seller application approved successfully."
+      );
 
       setSelectedApplication(null);
 
@@ -256,10 +322,20 @@ export default function AdminSellerApplicationsPage() {
     }
   };
 
-  const openRejectDialog = (application: SellerApplication) => {
+  // -------------------------------------------
+  // Open Rejection Dialog
+  // -------------------------------------------
+
+  const openRejectDialog = (
+    application: SellerApplication
+  ) => {
     setRejectingApplication(application);
     setRejectionReason("");
   };
+
+  // -------------------------------------------
+  // Reject Application
+  // -------------------------------------------
 
   const handleReject = async () => {
     if (!rejectingApplication) return;
@@ -272,7 +348,9 @@ export default function AdminSellerApplicationsPage() {
     }
 
     if (reason.length > 1000) {
-      toast.error("Rejection reason cannot exceed 1000 characters.");
+      toast.error(
+        "Rejection reason cannot exceed 1000 characters."
+      );
       return;
     }
 
@@ -280,14 +358,15 @@ export default function AdminSellerApplicationsPage() {
       setActionLoading(true);
 
       const response =
-        await adminSellerApplicationsApi.rejectApplication(
-          rejectingApplication.id,
-          {
-            rejectionReason: reason,
-          }
+        await sellerApplicationApi.rejectApplication(
+          getApplicationId(rejectingApplication),
+          reason
         );
 
-      toast.success(response.message);
+      toast.success(
+        response.message ||
+          "Seller application rejected successfully."
+      );
 
       setRejectingApplication(null);
       setRejectionReason("");
@@ -305,25 +384,32 @@ export default function AdminSellerApplicationsPage() {
     }
   };
 
+  // -------------------------------------------
+  // Refresh
+  // -------------------------------------------
+
   const handleRefresh = () => {
     loadApplications(true);
   };
 
-  const renderActions = (application: SellerApplication) => {
+  // -------------------------------------------
+  // Application Actions
+  // -------------------------------------------
+
+  const renderActions = (
+    application: SellerApplication
+  ) => {
     return (
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          onClick={() => handleViewApplication(application.id)}
-          disabled={detailsLoading}
+          onClick={() =>
+            handleViewApplication(application)
+          }
           title="View application"
-          className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
+          className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:bg-gray-100"
         >
-          {detailsLoading ? (
-            <Loader2 size={16} className="animate-spin" />
-          ) : (
-            <Eye size={16} />
-          )}
+          <Eye size={16} />
         </button>
 
         {application.status === "pending" && (
@@ -340,7 +426,9 @@ export default function AdminSellerApplicationsPage() {
 
             <button
               type="button"
-              onClick={() => openRejectDialog(application)}
+              onClick={() =>
+                openRejectDialog(application)
+              }
               disabled={actionLoading}
               title="Reject application"
               className="rounded-lg border border-red-200 p-2 text-red-600 transition hover:bg-red-50 disabled:opacity-50"
@@ -353,13 +441,21 @@ export default function AdminSellerApplicationsPage() {
     );
   };
 
+  // -------------------------------------------
+  // Render
+  // -------------------------------------------
+
   return (
     <div className="space-y-7 p-4 sm:p-6 lg:p-8">
-      {/* Page heading */}
+      {/* Page Heading */}
+
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <Store className="text-green-700" size={25} />
+            <Store
+              className="text-green-700"
+              size={25}
+            />
 
             <h1 className="text-2xl font-bold text-gray-900">
               Seller Applications
@@ -379,7 +475,9 @@ export default function AdminSellerApplicationsPage() {
         >
           <RefreshCw
             size={16}
-            className={refreshing ? "animate-spin" : ""}
+            className={
+              refreshing ? "animate-spin" : ""
+            }
           />
 
           Refresh
@@ -387,6 +485,7 @@ export default function AdminSellerApplicationsPage() {
       </div>
 
       {/* Statistics */}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatisticCard
           title="Total Applications"
@@ -417,7 +516,8 @@ export default function AdminSellerApplicationsPage() {
         />
       </div>
 
-      {/* Search and filters */}
+      {/* Search and Filters */}
+
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 md:flex-row">
           <div className="relative flex-1">
@@ -432,7 +532,7 @@ export default function AdminSellerApplicationsPage() {
               onChange={(event) =>
                 setSearchInput(event.target.value)
               }
-              placeholder="Search name, email, or business..."
+              placeholder="Search name, email, or store..."
               className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-100"
             />
           </div>
@@ -440,19 +540,27 @@ export default function AdminSellerApplicationsPage() {
           <select
             value={status}
             onChange={(event) =>
-              handleStatusChange(event.target.value)
+              handleStatusChange(
+                event.target.value as SellerApplicationFilter
+              )
             }
             className="rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-700 outline-none focus:border-green-600"
           >
-            <option value="all">All Applications</option>
+            <option value="all">
+              All Applications
+            </option>
+
             <option value="pending">Pending</option>
+
             <option value="approved">Approved</option>
+
             <option value="rejected">Rejected</option>
           </select>
         </div>
       </div>
 
       {/* Error */}
+
       {error && !loading && (
         <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <AlertCircle size={20} />
@@ -469,7 +577,8 @@ export default function AdminSellerApplicationsPage() {
         </div>
       )}
 
-      {/* Applications table */}
+      {/* Applications Table */}
+
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
           <div>
@@ -496,7 +605,10 @@ export default function AdminSellerApplicationsPage() {
           </div>
         ) : applications.length === 0 ? (
           <div className="flex min-h-64 flex-col items-center justify-center px-4 text-center">
-            <Store size={40} className="text-gray-300" />
+            <Store
+              size={40}
+              className="text-gray-300"
+            />
 
             <h3 className="mt-4 font-semibold text-gray-800">
               No applications found
@@ -517,7 +629,7 @@ export default function AdminSellerApplicationsPage() {
                     </th>
 
                     <th className="px-5 py-4 font-semibold">
-                      Business
+                      Store
                     </th>
 
                     <th className="px-5 py-4 font-semibold">
@@ -541,28 +653,30 @@ export default function AdminSellerApplicationsPage() {
                 <tbody className="divide-y divide-gray-100">
                   {applications.map((application) => (
                     <tr
-                      key={application.id}
+                      key={getApplicationId(application)}
                       className="transition hover:bg-gray-50"
                     >
                       <td className="px-5 py-4">
                         <p className="font-semibold text-gray-900">
-                          {application.fullName}
+                          {application.fullName || "N/A"}
                         </p>
 
                         <p className="mt-1 text-xs text-gray-500">
-                          {application.contactEmail}
+                          {application.businessEmail ||
+                            "No business email"}
                         </p>
                       </td>
 
                       <td className="px-5 py-4">
                         <p className="text-sm font-medium text-gray-800">
-                          {application.businessName}
+                          {application.storeName || "N/A"}
                         </p>
                       </td>
 
                       <td className="px-5 py-4">
                         <span className="text-sm text-gray-600">
-                          {application.businessCategory}
+                          {application.businessCategory ||
+                            "N/A"}
                         </span>
                       </td>
 
@@ -571,7 +685,9 @@ export default function AdminSellerApplicationsPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <StatusBadge status={application.status} />
+                        <StatusBadge
+                          status={application.status}
+                        />
                       </td>
 
                       <td className="px-5 py-4">
@@ -584,16 +700,19 @@ export default function AdminSellerApplicationsPage() {
             </div>
 
             {/* Pagination */}
+
             <div className="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-5 py-4 sm:flex-row">
               <p className="text-sm text-gray-500">
-                Page {page} of {totalPages}
+                Showing page {page} of {totalPages}
               </p>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={page <= 1 || loading}
-                  onClick={() => setPage((current) => current - 1)}
+                  onClick={() =>
+                    setPage((current) => current - 1)
+                  }
                   className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ChevronLeft size={16} />
@@ -602,8 +721,12 @@ export default function AdminSellerApplicationsPage() {
 
                 <button
                   type="button"
-                  disabled={page >= totalPages || loading}
-                  onClick={() => setPage((current) => current + 1)}
+                  disabled={
+                    page >= totalPages || loading
+                  }
+                  onClick={() =>
+                    setPage((current) => current + 1)
+                  }
                   className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
@@ -615,7 +738,8 @@ export default function AdminSellerApplicationsPage() {
         )}
       </div>
 
-      {/* Application details modal */}
+      {/* Application Details Modal */}
+
       {selectedApplication && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
           <div className="my-8 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
@@ -632,7 +756,9 @@ export default function AdminSellerApplicationsPage() {
 
               <button
                 type="button"
-                onClick={() => setSelectedApplication(null)}
+                onClick={() =>
+                  setSelectedApplication(null)
+                }
                 className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
               >
                 <X size={20} />
@@ -645,7 +771,9 @@ export default function AdminSellerApplicationsPage() {
                   Applicant Information
                 </h3>
 
-                <StatusBadge status={selectedApplication.status} />
+                <StatusBadge
+                  status={selectedApplication.status}
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -655,17 +783,18 @@ export default function AdminSellerApplicationsPage() {
                   </p>
 
                   <p className="mt-1 text-sm font-semibold text-gray-900">
-                    {selectedApplication.fullName}
+                    {selectedApplication.fullName || "N/A"}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-gray-500">
-                    Email
+                    Business Email
                   </p>
 
                   <p className="mt-1 break-all text-sm font-semibold text-gray-900">
-                    {selectedApplication.contactEmail}
+                    {selectedApplication.businessEmail ||
+                      "N/A"}
                   </p>
                 </div>
 
@@ -675,7 +804,8 @@ export default function AdminSellerApplicationsPage() {
                   </p>
 
                   <p className="mt-1 text-sm font-semibold text-gray-900">
-                    {selectedApplication.contactPhone}
+                    {selectedApplication.contactPhone ||
+                      "N/A"}
                   </p>
                 </div>
 
@@ -685,45 +815,71 @@ export default function AdminSellerApplicationsPage() {
                   </p>
 
                   <p className="mt-1 text-sm font-semibold text-gray-900">
-                    {formatDate(selectedApplication.createdAt)}
+                    {formatDate(
+                      selectedApplication.createdAt
+                    )}
                   </p>
                 </div>
               </div>
 
               <div className="border-t border-gray-100 pt-5">
                 <h3 className="font-semibold text-gray-900">
-                  Business Information
+                  Store Information
                 </h3>
 
                 <div className="mt-4 space-y-4">
                   <div>
                     <p className="text-xs text-gray-500">
-                      Business Name
+                      Store Name
                     </p>
 
                     <p className="mt-1 text-sm font-semibold text-gray-900">
-                      {selectedApplication.businessName}
+                      {selectedApplication.storeName ||
+                        "N/A"}
                     </p>
                   </div>
 
                   <div>
                     <p className="text-xs text-gray-500">
-                      Business Category
+                      Store Category
                     </p>
 
                     <p className="mt-1 text-sm font-semibold text-gray-900">
-                      {selectedApplication.businessCategory}
+                      {selectedApplication.businessCategory ||
+                        "N/A"}
                     </p>
                   </div>
 
                   <div>
                     <p className="text-xs text-gray-500">
-                      Business Description
+                      Store Description
                     </p>
 
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">
-                      {selectedApplication.businessDescription}
+                      {selectedApplication.storeDescription ||
+                        "No description provided."}
                     </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-gray-500">
+                      Website
+                    </p>
+
+                    {selectedApplication.website ? (
+                      <a
+                        href={selectedApplication.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-block break-all text-sm font-medium text-green-700 underline"
+                      >
+                        {selectedApplication.website}
+                      </a>
+                    ) : (
+                      <p className="mt-1 text-sm text-gray-600">
+                        N/A
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -762,7 +918,10 @@ export default function AdminSellerApplicationsPage() {
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-800 disabled:opacity-50"
                   >
                     {actionLoading && (
-                      <Loader2 size={16} className="animate-spin" />
+                      <Loader2
+                        size={16}
+                        className="animate-spin"
+                      />
                     )}
 
                     Approve Application
@@ -772,7 +931,10 @@ export default function AdminSellerApplicationsPage() {
 
               {selectedApplication.status !== "pending" && (
                 <div className="border-t border-gray-100 pt-4 text-xs text-gray-500">
-                  Reviewed: {formatDate(selectedApplication.reviewedAt)}
+                  Reviewed:{" "}
+                  {formatDate(
+                    selectedApplication.reviewedAt
+                  )}
                 </div>
               )}
             </div>
@@ -780,7 +942,8 @@ export default function AdminSellerApplicationsPage() {
         </div>
       )}
 
-      {/* Reject application modal */}
+      {/* Reject Application Modal */}
+
       {rejectingApplication && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
@@ -791,13 +954,15 @@ export default function AdminSellerApplicationsPage() {
                 </h2>
 
                 <p className="mt-1 text-xs text-gray-500">
-                  {rejectingApplication.businessName}
+                  {rejectingApplication.storeName}
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => setRejectingApplication(null)}
+                onClick={() =>
+                  setRejectingApplication(null)
+                }
                 disabled={actionLoading}
                 className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
               >
@@ -834,7 +999,9 @@ export default function AdminSellerApplicationsPage() {
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setRejectingApplication(null)}
+                  onClick={() =>
+                    setRejectingApplication(null)
+                  }
                   disabled={actionLoading}
                   className="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
@@ -844,11 +1011,17 @@ export default function AdminSellerApplicationsPage() {
                 <button
                   type="button"
                   onClick={handleReject}
-                  disabled={actionLoading || !rejectionReason.trim()}
+                  disabled={
+                    actionLoading ||
+                    !rejectionReason.trim()
+                  }
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {actionLoading && (
-                    <Loader2 size={16} className="animate-spin" />
+                    <Loader2
+                      size={16}
+                      className="animate-spin"
+                    />
                   )}
 
                   Confirm Rejection
