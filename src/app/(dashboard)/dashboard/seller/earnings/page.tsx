@@ -11,6 +11,9 @@ import {
   Search,
   Download,
   Percent,
+  CalendarDays,
+  Receipt,
+  AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -30,25 +33,29 @@ const emptySummary: SellerEarningsSummary = {
   commissionRate: 10,
 };
 
-const currency = (amount: number) =>
-  new Intl.NumberFormat("en-US", {
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat("en-BD", {
     style: "currency",
-    currency: "USD",
-  }).format(Number.isFinite(amount) ? amount : 0);
+    currency: "BDT",
+    maximumFractionDigits: 2,
+  }).format(Number(amount) || 0);
 
 const formatDate = (date: string) => {
-  if (!date) return "—";
+  if (!date) return "N/A";
 
-  const parsed = new Date(date);
+  const parsedDate = new Date(date);
 
-  if (Number.isNaN(parsed.getTime())) return "—";
+  if (Number.isNaN(parsedDate.getTime())) return "N/A";
 
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
+  return parsedDate.toLocaleDateString("en-BD", {
+    day: "2-digit",
     month: "short",
-    day: "numeric",
-  }).format(parsed);
+    year: "numeric",
+  });
 };
+
+const escapeCsv = (value: string | number) =>
+  `"${String(value ?? "").replace(/"/g, '""')}"`;
 
 export default function SellerEarningsPage() {
   const [earnings, setEarnings] = useState<SellerEarning[]>([]);
@@ -56,51 +63,71 @@ export default function SellerEarningsPage() {
     useState<SellerEarningsSummary>(emptySummary);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
-  // Load earnings
-  const loadEarnings = useCallback(async () => {
+  const fetchEarnings = useCallback(async (showRefresh = false) => {
     try {
-      setLoading(true);
+      if (showRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+
+      setError("");
 
       const response = await sellerApi.getEarnings();
 
-      setEarnings(response.earnings ?? []);
-      setSummary(response.summary ?? emptySummary);
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to load earnings."
+      setEarnings(
+        Array.isArray(response.earnings) ? response.earnings : []
       );
 
+      setSummary({
+        ...emptySummary,
+        ...(response.summary ?? {}),
+      });
+    } catch (err) {
+      console.error("Seller earnings error:", err);
+
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to load earnings.";
+
+      setError(message);
       setEarnings([]);
       setSummary(emptySummary);
+
+      toast.error(message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadEarnings();
-  }, [loadEarnings]);
+    void fetchEarnings();
+  }, [fetchEarnings]);
 
-  // Search
   const filteredEarnings = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     if (!query) return earnings;
 
-    return earnings.filter(
-      (item) =>
-        item.productName.toLowerCase().includes(query) ||
-        item.orderId.toLowerCase().includes(query)
-    );
+    return earnings.filter((item) => {
+      const productName = String(item.productName ?? "").toLowerCase();
+      const orderId = String(item.orderId ?? "").toLowerCase();
+
+      return (
+        productName.includes(query) ||
+        orderId.includes(query)
+      );
+    });
   }, [earnings, search]);
 
-  // CSV export
-  const exportCSV = () => {
-    if (!filteredEarnings.length) {
+  const exportCsv = () => {
+    if (filteredEarnings.length === 0) {
       toast.error("No earnings available to export.");
       return;
     }
@@ -110,7 +137,9 @@ export default function SellerEarningsPage() {
       "Product",
       "Purchase Date",
       "Quantity",
+      "Unit Price",
       "Gross Sale",
+      "Commission Rate",
       "Commission",
       "Net Earnings",
       "Payment Status",
@@ -121,24 +150,20 @@ export default function SellerEarningsPage() {
       item.productName,
       formatDate(item.purchaseDate),
       item.quantity,
+      item.unitPrice,
       item.grossSale,
+      `${item.commissionRate}%`,
       item.commission,
       item.netEarnings,
       item.paymentStatus,
     ]);
 
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map(
-            (value) =>
-              `"${String(value).replace(/"/g, '""')}"`
-          )
-          .join(",")
-      )
-      .join("\n");
+    const csvContent = [
+      headers.map(escapeCsv).join(","),
+      ...rows.map((row) => row.map(escapeCsv).join(",")),
+    ].join("\n");
 
-    const blob = new Blob([csv], {
+    const blob = new Blob([csvContent], {
       type: "text/csv;charset=utf-8;",
     });
 
@@ -146,130 +171,141 @@ export default function SellerEarningsPage() {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "seller-earnings.csv";
-
+    link.download = "pixelmart-seller-earnings.csv";
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
 
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    URL.revokeObjectURL(url);
 
     toast.success("Earnings exported successfully.");
   };
 
-  const cards = [
+  const statCards = [
     {
-      label: "Gross Sales",
-      value: currency(summary.totalGrossSales),
-      description: "Total successfully paid sales",
-      icon: BadgeDollarSign,
+      title: "Gross Sales",
+      value: formatCurrency(summary.totalGrossSales),
+      description: "Total sales before commission",
+      icon: TrendingUp,
+      color: "bg-blue-50 text-blue-600",
     },
     {
-      label: "Platform Commission",
-      value: currency(summary.totalCommission),
-      description: `${summary.commissionRate}% commission`,
+      title: "Platform Commission",
+      value: formatCurrency(summary.totalCommission),
+      description: `${summary.commissionRate}% platform commission`,
       icon: Percent,
+      color: "bg-orange-50 text-orange-600",
     },
     {
-      label: "Net Earnings",
-      value: currency(summary.totalNetEarnings),
-      description: "Your estimated earnings",
+      title: "Net Earnings",
+      value: formatCurrency(summary.totalNetEarnings),
+      description: "Your earnings after commission",
       icon: Wallet,
+      color: "bg-emerald-50 text-emerald-600",
     },
     {
-      label: "Items Sold",
-      value: summary.totalItemsSold.toLocaleString(),
+      title: "Items Sold",
+      value: summary.totalItemsSold.toLocaleString("en-BD"),
       description: `${summary.totalOrders} paid orders`,
       icon: ShoppingBag,
+      color: "bg-purple-50 text-purple-600",
     },
   ];
 
   return (
-    <div className="space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen space-y-7 bg-[#F8FAF8] p-4 sm:p-6 lg:p-8">
       {/* Header */}
-
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-            Earnings
-          </h1>
+          <div className="flex items-center gap-2">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#E6EBE7] text-[#394740]">
+              <BadgeDollarSign size={23} />
+            </div>
 
-          <p className="mt-1 text-sm text-gray-500">
-            Monitor your sales, platform commission, and net earnings.
-          </p>
+            <div>
+              <h1 className="text-2xl font-bold text-[#26352C] sm:text-3xl">
+                Earnings
+              </h1>
+              <p className="mt-1 text-sm text-gray-500">
+                Track your sales, commissions, and net earnings.
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => void loadEarnings()}
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            onClick={() => void fetchEarnings(true)}
+            disabled={refreshing || loading}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
-              className={`h-4 w-4 ${
-                loading ? "animate-spin" : ""
-              }`}
+              size={16}
+              className={refreshing ? "animate-spin" : ""}
             />
             Refresh
           </button>
 
           <button
             type="button"
-            onClick={exportCSV}
-            disabled={loading || !filteredEarnings.length}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-800 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-900 disabled:opacity-50"
+            onClick={exportCsv}
+            disabled={loading || filteredEarnings.length === 0}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#394740] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#2D3932] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Download className="h-4 w-4" />
+            <Download size={16} />
             Export CSV
           </button>
         </div>
       </div>
 
-      {/* Commission information */}
-
-      <div className="flex items-start gap-3 rounded-xl border border-green-100 bg-green-50 p-4">
-        <Percent className="mt-0.5 h-5 w-5 text-green-800" />
-
-        <div>
-          <h2 className="text-sm font-semibold text-green-900">
-            Earnings calculation
-          </h2>
-
-          <p className="mt-1 text-sm text-green-800">
-            The platform deducts 10% commission from each successful
-            product sale. You receive the remaining 90% as estimated
-            net earnings.
-          </p>
+      {/* Error */}
+      {error && (
+        <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
+          <AlertCircle size={20} className="mt-0.5 shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold">Unable to load earnings</p>
+            <p className="mt-1 text-sm">{error}</p>
+            <button
+              type="button"
+              onClick={() => void fetchEarnings()}
+              className="mt-2 text-sm font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Summary Cards */}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((card) => {
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {statCards.map((card) => {
           const Icon = card.icon;
 
           return (
             <div
-              key={card.label}
-              className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+              key={card.title}
+              className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-gray-500">
-                  {card.label}
-                </p>
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-500">
+                    {card.title}
+                  </p>
 
-                <div className="rounded-lg bg-green-50 p-2">
-                  <Icon className="h-5 w-5 text-green-800" />
+                  <p className="mt-3 text-2xl font-bold tracking-tight text-[#26352C]">
+                    {loading ? "..." : card.value}
+                  </p>
+                </div>
+
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.color}`}
+                >
+                  <Icon size={21} />
                 </div>
               </div>
 
-              <p className="mt-4 text-2xl font-bold text-gray-900">
-                {card.value}
-              </p>
-
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-3 text-xs text-gray-400">
                 {card.description}
               </p>
             </div>
@@ -277,120 +313,181 @@ export default function SellerEarningsPage() {
         })}
       </div>
 
-      {/* Earnings History */}
+      {/* Commission Information */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#DCE5DE] bg-[#EEF3EF] p-5 sm:flex-row sm:items-center">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#607E6A]">
+          <Receipt size={22} />
+        </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <h2 className="font-semibold text-[#394740]">
+            Transparent commission policy
+          </h2>
+
+          <p className="mt-1 text-sm leading-6 text-[#607066]">
+            PixelMart deducts {summary.commissionRate}% platform
+            commission from each paid sale. The remaining amount
+            represents your net earnings.
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-white px-4 py-3 text-center">
+          <p className="text-xs text-gray-500">Your commission rate</p>
+          <p className="mt-1 text-xl font-bold text-[#394740]">
+            {summary.commissionRate}%
+          </p>
+        </div>
+      </div>
+
+      {/* Earnings History */}
+      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-semibold text-gray-900">
+            <h2 className="text-lg font-bold text-[#26352C]">
               Earnings History
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Earnings from successfully paid orders.
+              Your earnings from successfully paid orders.
             </p>
           </div>
 
           <div className="relative w-full sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <Search
+              size={17}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
 
             <input
               type="text"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search product or order..."
-              className="w-full rounded-lg border border-gray-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+              className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm text-gray-700 outline-none transition placeholder:text-gray-400 focus:border-[#7895A8] focus:ring-2 focus:ring-[#7895A8]/20"
             />
           </div>
         </div>
 
+        {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase tracking-wider text-gray-500">
+          <table className="w-full min-w-[1050px] text-left text-sm">
+            <thead className="bg-[#F8FAF8] text-xs uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-5 py-4">Order ID</th>
-                <th className="px-5 py-4">Product</th>
-                <th className="px-5 py-4">Purchase Date</th>
-                <th className="px-5 py-4 text-center">Quantity</th>
-                <th className="px-5 py-4 text-right">Gross Sale</th>
-                <th className="px-5 py-4 text-right">Commission (10%)</th>
-                <th className="px-5 py-4 text-right">Net Earnings (90%)</th>
+                <th className="px-5 py-4 font-semibold">Product</th>
+                <th className="px-5 py-4 font-semibold">Order ID</th>
+                <th className="px-5 py-4 font-semibold">Date</th>
+                <th className="px-5 py-4 text-center font-semibold">
+                  Qty
+                </th>
+                <th className="px-5 py-4 text-right font-semibold">
+                  Gross Sale
+                </th>
+                <th className="px-5 py-4 text-right font-semibold">
+                  Commission
+                </th>
+                <th className="px-5 py-4 text-right font-semibold">
+                  Net Earnings
+                </th>
+                <th className="px-5 py-4 text-center font-semibold">
+                  Status
+                </th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-gray-100">
               {loading ? (
                 <tr>
-                  <td
-                    colSpan={7}
-                    className="px-5 py-16 text-center text-gray-500"
-                  >
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="h-4 w-4 animate-spin" />
+                  <td colSpan={8} className="px-5 py-16 text-center">
+                    <RefreshCw
+                      size={24}
+                      className="mx-auto animate-spin text-[#607E6A]"
+                    />
+                    <p className="mt-3 text-sm text-gray-500">
                       Loading earnings...
-                    </div>
+                    </p>
                   </td>
                 </tr>
               ) : filteredEarnings.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-16">
-                    <div className="flex flex-col items-center text-center">
-                      <div className="rounded-full bg-gray-100 p-4">
-                        <Wallet className="h-7 w-7 text-gray-400" />
-                      </div>
-
-                      <h3 className="mt-4 font-semibold text-gray-900">
-                        {search
-                          ? "No matching earnings"
-                          : "No earnings yet"}
-                      </h3>
-
-                      <p className="mt-1 max-w-sm text-sm text-gray-500">
-                        {search
-                          ? "Try another product name or order ID."
-                          : "Your earnings will appear here after buyers complete successful payments."}
-                      </p>
+                  <td colSpan={8} className="px-5 py-16 text-center">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                      {search ? (
+                        <Search size={24} />
+                      ) : (
+                        <Wallet size={24} />
+                      )}
                     </div>
+
+                    <p className="mt-4 font-semibold text-gray-700">
+                      {search
+                        ? "No matching earnings found"
+                        : "No earnings yet"}
+                    </p>
+
+                    <p className="mt-1 text-sm text-gray-400">
+                      {search
+                        ? "Try another product name or order ID."
+                        : "Your paid product sales will appear here."}
+                    </p>
                   </td>
                 </tr>
               ) : (
                 filteredEarnings.map((item) => (
                   <tr
                     key={item.id}
-                    className="transition hover:bg-gray-50"
+                    className="transition hover:bg-[#FAFCFA]"
                   >
-                    <td className="px-5 py-4 font-medium text-gray-700">
-                      #{item.orderId.slice(-8)}
-                    </td>
-
                     <td className="px-5 py-4">
-                      <p className="font-medium text-gray-900">
-                        {item.productName}
-                      </p>
-
-                      <p className="mt-1 text-xs text-gray-400">
-                        {item.productId}
-                      </p>
+                      <div className="max-w-[220px]">
+                        <p className="truncate font-semibold text-gray-800">
+                          {item.productName || "Unknown Product"}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-400">
+                          {item.productId || "N/A"}
+                        </p>
+                      </div>
                     </td>
 
-                    <td className="px-5 py-4 text-gray-600">
-                      {formatDate(item.purchaseDate)}
+                    <td className="px-5 py-4 font-medium text-gray-600">
+                      {item.orderId || "N/A"}
                     </td>
 
-                    <td className="px-5 py-4 text-center text-gray-700">
+                    <td className="whitespace-nowrap px-5 py-4 text-gray-500">
+                      <span className="inline-flex items-center gap-2">
+                        <CalendarDays
+                          size={14}
+                          className="text-gray-400"
+                        />
+                        {formatDate(item.purchaseDate)}
+                      </span>
+                    </td>
+
+                    <td className="px-5 py-4 text-center font-medium text-gray-700">
                       {item.quantity}
                     </td>
 
-                    <td className="px-5 py-4 text-right font-medium text-gray-700">
-                      {currency(item.grossSale)}
+                    <td className="whitespace-nowrap px-5 py-4 text-right font-medium text-gray-700">
+                      {formatCurrency(item.grossSale)}
                     </td>
 
-                    <td className="px-5 py-4 text-right text-red-600">
-                      -{currency(item.commission)}
+                    <td className="whitespace-nowrap px-5 py-4 text-right">
+                      <p className="font-medium text-orange-600">
+                        -{formatCurrency(item.commission)}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        {item.commissionRate}%
+                      </p>
                     </td>
 
-                    <td className="px-5 py-4 text-right font-semibold text-green-700">
-                      {currency(item.netEarnings)}
+                    <td className="whitespace-nowrap px-5 py-4 text-right font-bold text-emerald-700">
+                      {formatCurrency(item.netEarnings)}
+                    </td>
+
+                    <td className="px-5 py-4 text-center">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        Paid
+                      </span>
                     </td>
                   </tr>
                 ))
@@ -399,50 +496,27 @@ export default function SellerEarningsPage() {
           </table>
         </div>
 
+        {/* Footer */}
         {!loading && filteredEarnings.length > 0 && (
-          <div className="border-t border-gray-100 px-5 py-4 text-sm text-gray-500">
-            Showing {filteredEarnings.length} earnings records
+          <div className="flex flex-col gap-2 border-t border-gray-100 px-5 py-4 text-sm text-gray-500 sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              Showing{" "}
+              <span className="font-semibold text-gray-700">
+                {filteredEarnings.length}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-gray-700">
+                {earnings.length}
+              </span>{" "}
+              earnings records
+            </p>
+
+            <p className="font-medium text-[#394740]">
+              Total net earnings:{" "}
+              {formatCurrency(summary.totalNetEarnings)}
+            </p>
           </div>
         )}
-      </div>
-
-      {/* Calculation example */}
-
-      <div className="rounded-xl border border-gray-200 bg-white p-5">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-green-800" />
-
-          <h2 className="font-semibold text-gray-900">
-            Example calculation
-          </h2>
-        </div>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-sm text-gray-500">Gross Sale</p>
-            <p className="mt-1 text-xl font-bold text-gray-900">
-              $100.00
-            </p>
-          </div>
-
-          <div>
-            <p className="text-sm text-gray-500">
-              Platform Commission (10%)
-            </p>
-            <p className="mt-1 text-xl font-bold text-red-600">
-              -$10.00
-            </p>
-          </div>
-
-          <div>
-            <p className="text-sm text-gray-500">
-              Your Net Earnings (90%)
-            </p>
-            <p className="mt-1 text-xl font-bold text-green-700">
-              $90.00
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -17,12 +17,9 @@ import {
 } from "lucide-react";
 
 import { sellerApi } from "@/lib/seller-api";
+import { SellerReview, SellerReviewProduct, SellerReviewSummary } from "@/types/seller-reviews";
 
-import type {
-  SellerReview,
-  SellerReviewProduct,
-  SellerReviewSummary,
-} from "@/types/seller-review";
+
 
 // ==========================================
 // HELPERS

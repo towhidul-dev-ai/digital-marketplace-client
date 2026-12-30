@@ -1,4 +1,7 @@
 
+
+
+
 // "use client";
 
 // import { Suspense, useEffect, useState } from "react";
@@ -18,9 +21,24 @@
 
 // import ProductDetailsView from "@/components/products/ProductDetailsView";
 
-// import type {
-//   PublicProductDetails,
-// } from "@/types/featured-product";
+// import type { PublicProductDetails } from "@/types/featured-product";
+
+// // ============================================
+// // USER ROLE AND ACCOUNT STATUS
+// // ============================================
+
+// type UserAccessDetails = {
+//   role?: string;
+//   accountStatus?: string;
+// };
+
+// type PurchaseAccess =
+//   | "guest"
+//   | "buyer"
+//   | "seller"
+//   | "admin"
+//   | "blocked"
+//   | "ineligible";
 
 // // ============================================
 // // PRODUCT DETAILS SKELETON
@@ -58,10 +76,53 @@
 
 //   const productId = params.id;
 
+//   // ============================================
+//   // AUTHENTICATION SESSION
+//   // ============================================
+
 //   const {
 //     data: session,
 //     isPending: sessionLoading,
 //   } = authClient.useSession();
+
+//   // Read custom Better Auth user fields.
+//   const sessionUser = session?.user as
+//     | (typeof session.user & UserAccessDetails)
+//     | undefined;
+
+//   const userRole = String(
+//     sessionUser?.role || ""
+//   ).toLowerCase();
+
+//   const accountStatus = String(
+//     sessionUser?.accountStatus || "active"
+//   ).toLowerCase();
+
+//   const isAuthenticated = Boolean(sessionUser);
+
+//   const isBlocked =
+//     accountStatus === "blocked" ||
+//     accountStatus === "suspended";
+
+//   // ============================================
+//   // PURCHASE PERMISSION
+//   // ============================================
+
+//   const purchaseAccess: PurchaseAccess = !isAuthenticated
+//     ? "guest"
+//     : isBlocked
+//       ? "blocked"
+//       : userRole === "buyer"
+//         ? "buyer"
+//         : userRole === "seller"
+//           ? "seller"
+//           : userRole === "admin"
+//             ? "admin"
+//             : "ineligible";
+
+//   // ============================================
+//   // STATES
+//   // ============================================
 
 //   const [product, setProduct] =
 //     useState<PublicProductDetails | null>(null);
@@ -134,23 +195,31 @@
 
 //   // ============================================
 //   // BUY NOW - STRIPE CHECKOUT
+//   // BUYER ONLY
 //   // ============================================
 
 //   async function handleBuyNow() {
 //     // Prevent duplicate checkout requests.
 //     if (purchaseLoading) return;
 
-//     // Guest users must sign in first.
-//     if (!session?.user) {
-//       const currentProductUrl = `/products/${encodeURIComponent(
-//         productId
-//       )}`;
+//     // Only active buyers can purchase.
+//     if (purchaseAccess !== "buyer") {
+//       if (purchaseAccess === "guest") {
+//         const currentProductUrl = `/products/${encodeURIComponent(
+//           productId
+//         )}`;
 
-//       const loginUrl = `/login?callbackURL=${encodeURIComponent(
-//         currentProductUrl
-//       )}`;
+//         router.push(
+//           `/login?callbackURL=${encodeURIComponent(
+//             currentProductUrl
+//           )}`
+//         );
+//       } else {
+//         toast.error(
+//           "Only active buyer accounts can purchase products."
+//         );
+//       }
 
-//       router.push(loginUrl);
 //       return;
 //     }
 
@@ -163,7 +232,8 @@
 
 //       if (!result.success || !result.checkoutUrl) {
 //         throw new Error(
-//           result.message || "Unable to start Stripe checkout."
+//           result.message ||
+//             "Unable to start Stripe checkout."
 //         );
 //       }
 
@@ -244,7 +314,7 @@
 //   return (
 //     <ProductDetailsView
 //       product={product}
-//       isAuthenticated={Boolean(session?.user)}
+//       purchaseAccess={purchaseAccess}
 //       onBuyNow={handleBuyNow}
 //       purchaseLoading={purchaseLoading}
 //     />
@@ -348,9 +418,12 @@ function ProductDetailsContent() {
     isPending: sessionLoading,
   } = authClient.useSession();
 
-  // Read custom Better Auth user fields.
+  // Safely access the user type when session may be null.
+  type SessionUser = NonNullable<typeof session>["user"] &
+    UserAccessDetails;
+
   const sessionUser = session?.user as
-    | (typeof session.user & UserAccessDetails)
+    | SessionUser
     | undefined;
 
   const userRole = String(
@@ -462,7 +535,6 @@ function ProductDetailsContent() {
   // ============================================
 
   async function handleBuyNow() {
-    // Prevent duplicate checkout requests.
     if (purchaseLoading) return;
 
     // Only active buyers can purchase.
@@ -489,7 +561,6 @@ function ProductDetailsContent() {
     try {
       setPurchaseLoading(true);
 
-      // Backend creates pending order and Stripe session.
       const result =
         await paymentApi.createCheckoutSession(productId);
 
@@ -500,7 +571,6 @@ function ProductDetailsContent() {
         );
       }
 
-      // Redirect buyer to Stripe hosted checkout.
       window.location.assign(result.checkoutUrl);
     } catch (err) {
       toast.error(

@@ -1,5 +1,4 @@
 
-
 // import type {
 //   BestSellingProductsResponse,
 //   SellerMonthlyStatisticsResponse,
@@ -19,9 +18,25 @@
 // import type { SellerEarningsResponse } from "@/types/seller-earnings";
 // import type { SellerReviewsResponse } from "@/types/seller-reviews";
 
+// import type {
+//   SellerProfileResponse,
+//   UpdateSellerProfileInput,
+//   UpdateSellerProfileResponse,
+//   PublicSellerProfileResponse,
+// } from "@/types/seller-profile";
+
 // const API_URL = (
 //   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 // ).replace(/\/+$/, "");
+
+// // ==========================================
+// // API RESPONSE TYPES
+// // ==========================================
+
+// interface ApiErrorResponse {
+//   success?: boolean;
+//   message?: string;
+// }
 
 // // ==========================================
 // // SELLER API REQUEST HANDLER
@@ -31,31 +46,35 @@
 //   endpoint: string,
 //   options: RequestInit = {}
 // ): Promise<T> {
-//   const response = await fetch(`${API_URL}${endpoint}`, {
-//     ...options,
-//     credentials: "include",
-//     cache: "no-store",
-//     headers: {
-//       Accept: "application/json",
-//       ...options.headers,
-//     },
-//   });
+//   let response: Response;
+
+//   try {
+//     response = await fetch(`${API_URL}${endpoint}`, {
+//       ...options,
+//       credentials: "include",
+//       cache: "no-store",
+//       headers: {
+//         Accept: "application/json",
+//         ...options.headers,
+//       },
+//     });
+//   } catch {
+//     throw new Error(
+//       "Unable to connect to the server. Please check your connection."
+//     );
+//   }
 
 //   const responseText = await response.text();
 
-//   let data: (T & {
-//     success?: boolean;
-//     message?: string;
-//   }) | null = null;
+//   let data: (T & ApiErrorResponse) | null = null;
 
-//   if (responseText) {
+//   if (responseText.trim()) {
 //     try {
-//       data = JSON.parse(responseText) as T & {
-//         success?: boolean;
-//         message?: string;
-//       };
+//       data = JSON.parse(responseText) as T & ApiErrorResponse;
 //     } catch {
-//       throw new Error("The server returned an invalid response.");
+//       throw new Error(
+//         "The server returned an invalid response. Please try again."
+//       );
 //     }
 //   }
 
@@ -71,6 +90,12 @@
 //     );
 //   }
 
+//   if (response.status === 404) {
+//     throw new Error(
+//       data?.message || "The requested resource was not found."
+//     );
+//   }
+
 //   if (!response.ok || data?.success === false) {
 //     throw new Error(
 //       data?.message || "Unable to complete your request."
@@ -78,7 +103,9 @@
 //   }
 
 //   if (!data) {
-//     throw new Error("The server returned an empty response.");
+//     throw new Error(
+//       "The server returned an empty response."
+//     );
 //   }
 
 //   return data;
@@ -94,20 +121,32 @@
 //   // ==========================================
 
 //   getOverview(): Promise<SellerOverviewResponse> {
-//     return sellerRequest("/api/seller/overview");
+//     return sellerRequest<SellerOverviewResponse>(
+//       "/api/seller/overview"
+//     );
 //   },
 
 //   getMonthlyStatistics(): Promise<SellerMonthlyStatisticsResponse> {
-//     return sellerRequest("/api/seller/monthly-statistics");
+//     return sellerRequest<SellerMonthlyStatisticsResponse>(
+//       "/api/seller/monthly-statistics"
+//     );
 //   },
 
 //   getBestSellingProducts(): Promise<BestSellingProductsResponse> {
-//     return sellerRequest("/api/seller/best-selling-products");
+//     return sellerRequest<BestSellingProductsResponse>(
+//       "/api/seller/best-selling-products"
+//     );
 //   },
 
 //   async getDashboardData() {
-//     const [overview, monthly, bestSelling] = await Promise.all([
-//       sellerRequest<SellerOverviewResponse>("/api/seller/overview"),
+//     const [
+//       overview,
+//       monthly,
+//       bestSelling,
+//     ] = await Promise.all([
+//       sellerRequest<SellerOverviewResponse>(
+//         "/api/seller/overview"
+//       ),
 //       sellerRequest<SellerMonthlyStatisticsResponse>(
 //         "/api/seller/monthly-statistics"
 //       ),
@@ -129,7 +168,9 @@
 //   // ==========================================
 
 //   getCategories(): Promise<SellerCategoriesResponse> {
-//     return sellerRequest("/api/seller/categories");
+//     return sellerRequest<SellerCategoriesResponse>(
+//       "/api/seller/categories"
+//     );
 //   },
 
 //   // ==========================================
@@ -139,13 +180,16 @@
 //   createProduct(
 //     payload: CreateSellerProductInput
 //   ): Promise<CreateSellerProductResponse> {
-//     return sellerRequest("/api/seller/products", {
-//       method: "POST",
-//       headers: {
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify(payload),
-//     });
+//     return sellerRequest<CreateSellerProductResponse>(
+//       "/api/seller/products",
+//       {
+//         method: "POST",
+//         headers: {
+//           "Content-Type": "application/json",
+//         },
+//         body: JSON.stringify(payload),
+//       }
+//     );
 //   },
 
 //   // ==========================================
@@ -153,11 +197,13 @@
 //   // ==========================================
 
 //   getProducts(): Promise<SellerProductsResponse> {
-//     return sellerRequest("/api/seller/products");
+//     return sellerRequest<SellerProductsResponse>(
+//       "/api/seller/products"
+//     );
 //   },
 
 //   getProduct(id: string): Promise<SellerProductResponse> {
-//     return sellerRequest(
+//     return sellerRequest<SellerProductResponse>(
 //       `/api/seller/products/${encodeURIComponent(id)}`
 //     );
 //   },
@@ -166,7 +212,7 @@
 //     id: string,
 //     payload: Partial<CreateSellerProductInput>
 //   ): Promise<SellerProductResponse> {
-//     return sellerRequest(
+//     return sellerRequest<SellerProductResponse>(
 //       `/api/seller/products/${encodeURIComponent(id)}`,
 //       {
 //         method: "PATCH",
@@ -181,7 +227,7 @@
 //   archiveProduct(
 //     id: string
 //   ): Promise<ArchiveSellerProductResponse> {
-//     return sellerRequest(
+//     return sellerRequest<ArchiveSellerProductResponse>(
 //       `/api/seller/products/${encodeURIComponent(id)}`,
 //       {
 //         method: "DELETE",
@@ -194,7 +240,9 @@
 //   // ==========================================
 
 //   getSales(): Promise<SellerSalesResponse> {
-//     return sellerRequest("/api/seller/sales");
+//     return sellerRequest<SellerSalesResponse>(
+//       "/api/seller/sales"
+//     );
 //   },
 
 //   // ==========================================
@@ -202,7 +250,9 @@
 //   // ==========================================
 
 //   getEarnings(): Promise<SellerEarningsResponse> {
-//     return sellerRequest("/api/seller/earnings");
+//     return sellerRequest<SellerEarningsResponse>(
+//       "/api/seller/earnings"
+//     );
 //   },
 
 //   // ==========================================
@@ -225,19 +275,58 @@
 
 //     const query = params.toString();
 
-//     return sellerRequest(
+//     return sellerRequest<SellerReviewsResponse>(
 //       `/api/seller/reviews${query ? `?${query}` : ""}`
 //     );
 //   },
-// };
 
+//   // ==========================================
+//   // SELLER PROFILE
+//   // ==========================================
+
+//   getProfile(): Promise<SellerProfileResponse> {
+//     return sellerRequest<SellerProfileResponse>(
+//       "/api/seller/profile"
+//     );
+//   },
+
+//   updateProfile(
+//     payload: UpdateSellerProfileInput
+//   ): Promise<UpdateSellerProfileResponse> {
+//     return sellerRequest<UpdateSellerProfileResponse>(
+//       "/api/seller/profile",
+//       {
+//         method: "PATCH",
+//         headers: {
+//           "Content-Type": "application/json",
+//         },
+//         body: JSON.stringify(payload),
+//       }
+//     );
+//   },
+
+//   // ==========================================
+//   // PUBLIC SELLER PROFILE
+//   // ==========================================
+
+//   getPublicProfile(
+//     sellerId: string
+//   ): Promise<PublicSellerProfileResponse> {
+//     return sellerRequest<PublicSellerProfileResponse>(
+//       `/api/sellers/${encodeURIComponent(sellerId)}/profile`
+//     );
+//   },
+// };
 
 
 import type {
   BestSellingProductsResponse,
   SellerMonthlyStatisticsResponse,
   SellerOverviewResponse,
-} from "./seller";
+  SellerOverview,
+  SellerMonthlyStatistic,
+  BestSellingProduct,
+} from "../types/seller";
 
 import type {
   CreateSellerProductInput,
@@ -264,6 +353,22 @@ const API_URL = (
 ).replace(/\/+$/, "");
 
 // ==========================================
+// API RESPONSE TYPES
+// ==========================================
+
+interface ApiErrorResponse {
+  success?: boolean;
+  message?: string;
+}
+
+export interface SellerDashboardData {
+  overview: SellerOverview;
+  year: number;
+  monthlyStatistics: SellerMonthlyStatistic[];
+  bestSellingProducts: BestSellingProduct[];
+}
+
+// ==========================================
 // SELLER API REQUEST HANDLER
 // ==========================================
 
@@ -271,31 +376,35 @@ async function sellerRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    credentials: "include",
-    cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      ...options.headers,
-    },
-  });
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_URL}${endpoint}`, {
+      ...options,
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        ...options.headers,
+      },
+    });
+  } catch {
+    throw new Error(
+      "Unable to connect to the server. Please check your connection."
+    );
+  }
 
   const responseText = await response.text();
 
-  let data: (T & {
-    success?: boolean;
-    message?: string;
-  }) | null = null;
+  let data: (T & ApiErrorResponse) | null = null;
 
-  if (responseText) {
+  if (responseText.trim()) {
     try {
-      data = JSON.parse(responseText) as T & {
-        success?: boolean;
-        message?: string;
-      };
+      data = JSON.parse(responseText) as T & ApiErrorResponse;
     } catch {
-      throw new Error("The server returned an invalid response.");
+      throw new Error(
+        "The server returned an invalid response. Please try again."
+      );
     }
   }
 
@@ -311,6 +420,12 @@ async function sellerRequest<T>(
     );
   }
 
+  if (response.status === 404) {
+    throw new Error(
+      data?.message || "The requested resource was not found."
+    );
+  }
+
   if (!response.ok || data?.success === false) {
     throw new Error(
       data?.message || "Unable to complete your request."
@@ -318,7 +433,9 @@ async function sellerRequest<T>(
   }
 
   if (!data) {
-    throw new Error("The server returned an empty response.");
+    throw new Error(
+      "The server returned an empty response."
+    );
   }
 
   return data;
@@ -334,20 +451,28 @@ export const sellerApi = {
   // ==========================================
 
   getOverview(): Promise<SellerOverviewResponse> {
-    return sellerRequest("/api/seller/overview");
+    return sellerRequest<SellerOverviewResponse>(
+      "/api/seller/overview"
+    );
   },
 
   getMonthlyStatistics(): Promise<SellerMonthlyStatisticsResponse> {
-    return sellerRequest("/api/seller/monthly-statistics");
+    return sellerRequest<SellerMonthlyStatisticsResponse>(
+      "/api/seller/monthly-statistics"
+    );
   },
 
   getBestSellingProducts(): Promise<BestSellingProductsResponse> {
-    return sellerRequest("/api/seller/best-selling-products");
+    return sellerRequest<BestSellingProductsResponse>(
+      "/api/seller/best-selling-products"
+    );
   },
 
-  async getDashboardData() {
+  async getDashboardData(): Promise<SellerDashboardData> {
     const [overview, monthly, bestSelling] = await Promise.all([
-      sellerRequest<SellerOverviewResponse>("/api/seller/overview"),
+      sellerRequest<SellerOverviewResponse>(
+        "/api/seller/overview"
+      ),
       sellerRequest<SellerMonthlyStatisticsResponse>(
         "/api/seller/monthly-statistics"
       ),
@@ -369,7 +494,9 @@ export const sellerApi = {
   // ==========================================
 
   getCategories(): Promise<SellerCategoriesResponse> {
-    return sellerRequest("/api/seller/categories");
+    return sellerRequest<SellerCategoriesResponse>(
+      "/api/seller/categories"
+    );
   },
 
   // ==========================================
@@ -379,13 +506,16 @@ export const sellerApi = {
   createProduct(
     payload: CreateSellerProductInput
   ): Promise<CreateSellerProductResponse> {
-    return sellerRequest("/api/seller/products", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
+    return sellerRequest<CreateSellerProductResponse>(
+      "/api/seller/products",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
   },
 
   // ==========================================
@@ -393,11 +523,13 @@ export const sellerApi = {
   // ==========================================
 
   getProducts(): Promise<SellerProductsResponse> {
-    return sellerRequest("/api/seller/products");
+    return sellerRequest<SellerProductsResponse>(
+      "/api/seller/products"
+    );
   },
 
   getProduct(id: string): Promise<SellerProductResponse> {
-    return sellerRequest(
+    return sellerRequest<SellerProductResponse>(
       `/api/seller/products/${encodeURIComponent(id)}`
     );
   },
@@ -406,7 +538,7 @@ export const sellerApi = {
     id: string,
     payload: Partial<CreateSellerProductInput>
   ): Promise<SellerProductResponse> {
-    return sellerRequest(
+    return sellerRequest<SellerProductResponse>(
       `/api/seller/products/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
@@ -421,7 +553,7 @@ export const sellerApi = {
   archiveProduct(
     id: string
   ): Promise<ArchiveSellerProductResponse> {
-    return sellerRequest(
+    return sellerRequest<ArchiveSellerProductResponse>(
       `/api/seller/products/${encodeURIComponent(id)}`,
       {
         method: "DELETE",
@@ -434,7 +566,9 @@ export const sellerApi = {
   // ==========================================
 
   getSales(): Promise<SellerSalesResponse> {
-    return sellerRequest("/api/seller/sales");
+    return sellerRequest<SellerSalesResponse>(
+      "/api/seller/sales"
+    );
   },
 
   // ==========================================
@@ -442,7 +576,9 @@ export const sellerApi = {
   // ==========================================
 
   getEarnings(): Promise<SellerEarningsResponse> {
-    return sellerRequest("/api/seller/earnings");
+    return sellerRequest<SellerEarningsResponse>(
+      "/api/seller/earnings"
+    );
   },
 
   // ==========================================
@@ -465,7 +601,7 @@ export const sellerApi = {
 
     const query = params.toString();
 
-    return sellerRequest(
+    return sellerRequest<SellerReviewsResponse>(
       `/api/seller/reviews${query ? `?${query}` : ""}`
     );
   },
@@ -475,19 +611,24 @@ export const sellerApi = {
   // ==========================================
 
   getProfile(): Promise<SellerProfileResponse> {
-    return sellerRequest("/api/seller/profile");
+    return sellerRequest<SellerProfileResponse>(
+      "/api/seller/profile"
+    );
   },
 
   updateProfile(
     payload: UpdateSellerProfileInput
   ): Promise<UpdateSellerProfileResponse> {
-    return sellerRequest("/api/seller/profile", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
+    return sellerRequest<UpdateSellerProfileResponse>(
+      "/api/seller/profile",
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
   },
 
   // ==========================================
@@ -497,8 +638,9 @@ export const sellerApi = {
   getPublicProfile(
     sellerId: string
   ): Promise<PublicSellerProfileResponse> {
-    return sellerRequest(
+    return sellerRequest<PublicSellerProfileResponse>(
       `/api/sellers/${encodeURIComponent(sellerId)}/profile`
     );
   },
 };
+
