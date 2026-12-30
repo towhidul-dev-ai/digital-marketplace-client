@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { toast } from "sonner";
 
 import {
   ArrowLeft,
@@ -13,6 +14,7 @@ import {
 
 import { authClient } from "@/lib/auth-client";
 import { featuredProductsApi } from "@/lib/featured-products-api";
+import { paymentApi } from "@/lib/payment-api";
 
 import ProductDetailsView from "@/components/products/ProductDetailsView";
 
@@ -69,6 +71,8 @@ function ProductDetailsContent() {
   const [error, setError] = useState<string | null>(null);
 
   const [retryKey, setRetryKey] = useState(0);
+
+  const [purchaseLoading, setPurchaseLoading] = useState(false);
 
   // ============================================
   // FETCH PRODUCT DETAILS
@@ -129,23 +133,51 @@ function ProductDetailsContent() {
   }, [productId, retryKey]);
 
   // ============================================
-  // BUY NOW
+  // BUY NOW - STRIPE CHECKOUT
   // ============================================
 
-  function handleBuyNow() {
-    const checkoutUrl =
-      `/checkout?productId=${encodeURIComponent(productId)}`;
+  async function handleBuyNow() {
+    // Prevent duplicate checkout requests.
+    if (purchaseLoading) return;
 
+    // Guest users must sign in first.
     if (!session?.user) {
-      const loginUrl =
-        `/login?callbackURL=${encodeURIComponent(checkoutUrl)}`;
+      const currentProductUrl = `/products/${encodeURIComponent(
+        productId
+      )}`;
+
+      const loginUrl = `/login?callbackURL=${encodeURIComponent(
+        currentProductUrl
+      )}`;
 
       router.push(loginUrl);
-
       return;
     }
 
-    router.push(checkoutUrl);
+    try {
+      setPurchaseLoading(true);
+
+      // Backend creates pending order and Stripe session.
+      const result =
+        await paymentApi.createCheckoutSession(productId);
+
+      if (!result.success || !result.checkoutUrl) {
+        throw new Error(
+          result.message || "Unable to start Stripe checkout."
+        );
+      }
+
+      // Redirect buyer to Stripe hosted checkout.
+      window.location.assign(result.checkoutUrl);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Unable to start payment. Please try again."
+      );
+
+      setPurchaseLoading(false);
+    }
   }
 
   // ============================================
@@ -214,6 +246,7 @@ function ProductDetailsContent() {
       product={product}
       isAuthenticated={Boolean(session?.user)}
       onBuyNow={handleBuyNow}
+      purchaseLoading={purchaseLoading}
     />
   );
 }
