@@ -1,3 +1,4 @@
+
 import type {
   AdminPaymentDetailsResponse,
   AdminPaymentsResponse,
@@ -16,19 +17,26 @@ export interface AdminPaymentsFilters {
 }
 
 async function request<T>(endpoint: string): Promise<T> {
-  const response = await fetch(
-    `${API_URL}${endpoint}`,
-    {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-      },
-    }
-  );
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+    },
+  });
 
-  const data: unknown = await response.json();
+  const responseText = await response.text();
+
+  let data: unknown;
+
+  try {
+    data = responseText
+      ? JSON.parse(responseText)
+      : {};
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
 
   if (!response.ok) {
     const message =
@@ -37,7 +45,7 @@ async function request<T>(endpoint: string): Promise<T> {
       "message" in data &&
       typeof data.message === "string"
         ? data.message
-        : "Something went wrong.";
+        : `Request failed with status ${response.status}.`;
 
     throw new Error(message);
   }

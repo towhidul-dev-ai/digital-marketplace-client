@@ -1,7 +1,9 @@
+
 export type AdminPaymentStatus =
   | "pending"
   | "paid"
   | "failed"
+  | "cancelled"
   | "refunded"
   | string;
 
@@ -17,12 +19,15 @@ export interface AdminPaymentGatewayValidation {
   gatewayStatus: string;
   validatedAt: string | null;
   webhookEventId: string;
+  checkoutSessionId: string;
+  paymentIntentId: string;
 }
 
 export interface AdminPayment {
   id: string;
   transactionId: string;
   orderId: string;
+  orderDatabaseId: string;
   buyer: AdminPaymentBuyer;
   paymentGateway: string;
   amount: number;
@@ -38,6 +43,7 @@ export interface AdminPaymentStatistics {
   paidPayments: number;
   pendingPayments: number;
   failedPayments: number;
+  cancelledPayments: number;
   refundedPayments: number;
 }
 
